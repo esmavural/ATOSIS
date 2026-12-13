@@ -1211,8 +1211,8 @@ function openUserModal(id) {
             if (data.durumId === 7 && data.itirazGerekcesi) {
                 if (userObjArea) userObjArea.style.display = 'block';
                 if (userObjNote) userObjNote.textContent = data.itirazGerekcesi;
-                userObjNote.style.border = "1.5px solid #fd7e14";
-                userObjNote.style.borderLeft = "5px solid #fd7e14";
+                userObjNote.style.border = "1px solid #fed7aa";
+                userObjNote.style.borderLeft = "4px solid #ea580c";
             } else {
                 if (userObjArea) userObjArea.style.display = 'none';
             }

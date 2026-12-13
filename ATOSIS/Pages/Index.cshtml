@@ -636,7 +636,7 @@
                                                         }
                                                         else
                                                         {
-                                                            <button class="btn btn-sm btn-info text-white shadow-sm fw-bold" onclick="checkStatusAndOpenModal('@item.BasvuruId', @item.DurumId)">
+                                                            <button class="btn btn-sm btn-soft-primary px-3 text-nowrap" style="font-size: 12.5px;" onclick="checkStatusAndOpenModal('@item.BasvuruId', @item.DurumId)">
                                                                 <i class="bi bi-pencil-square me-1"></i> Oylama / İnceleme
                                                             </button>
                                                         }
@@ -883,11 +883,16 @@
                 </div>
                 @if (!Model.CanUserBasvuru)
                 {
-                    <div class="alert alert-warning p-5 text-center shadow-sm border-0">
-                        <i class="bi bi-calendar-x fs-1 d-block mb-3"></i>
-                        <h4 class="fw-bold">Başvuru Süreci Şu An Kapalı</h4>
-                        <p>Sistem şu an başvuru alımına kapalıdır. Belirlenen takvime göre başvurunuzu yapabilirsiniz.</p>
-                        <div class="badge bg-dark p-2 px-3 mt-2">
+                    <div class="process-closed-card text-center">
+                        <div class="process-closed-icon">
+                            <i class="bi bi-calendar-x"></i>
+                        </div>
+                        <h4 class="fw-bold mb-2" style="color: var(--primary-color);">Başvuru Süreci Şu An Kapalı</h4>
+                        <p class="mb-3" style="color: var(--text-muted); max-width: 480px; margin: 0 auto; font-size: 14.5px;">
+                            Sistem şu an başvuru alımına kapalıdır. Belirlenen takvime göre başvurunuzu yapabilirsiniz.
+                        </p>
+                        <div class="process-closed-range">
+                            <i class="bi bi-clock me-2"></i>
                             Süreç Aralığı: @Model.AktifTakvim?.BasvuruBaslangic.ToString("dd.MM.yyyy HH:mm") - @Model.AktifTakvim?.BasvuruBitis.ToString("dd.MM.yyyy HH:mm")
                         </div>
                     </div>
@@ -1277,9 +1282,9 @@
 
                                             @if (Model.CanUserItiraz && nihaiKararVerildi && item.DurumId != 7)
                                             {
-                                                <button class="btn shadow-sm fw-bold px-3 w-100 d-inline-flex align-items-center justify-content-center"
+                                                <button class="btn btn-soft-objection px-3 w-100 d-inline-flex align-items-center justify-content-center text-nowrap"
                                                         onclick="openObjectionModal('@item.Id', '@item.BasvuruNo')"
-                                                        style="font-size: 11px; border-radius: 6px; max-width: 120px; background-color: #fd7e14; border-color: #fd7e14; color: white;">
+                                                        style="font-size: 11.5px; border-radius: 8px; max-width: 125px;">
                                                     <i class="bi bi-shield-exclamation me-2"></i> İTİRAZ ET
                                                 </button>
                                             }
@@ -3265,7 +3270,7 @@ function checkStatusAndOpenModal(id, statusId) {
     <div class="modal fade" id="objectionModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content border-0 shadow">
-                <div class="modal-header text-white" style="background-color: #fd7e14;">
+                <div class="modal-header modal-header-custom">
                     <h5 class="modal-title"><i class="bi bi-shield-exclamation me-2"></i> İtiraz Formu: <span id="objBasvuruNo"></span></h5>
                     <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
                 </div>
@@ -3281,9 +3286,9 @@ function checkStatusAndOpenModal(id, statusId) {
                             <textarea name="aciklama" class="form-control" rows="5" required placeholder="Hangi faaliyetin puanına, neden itiraz ettiğinizi belirtiniz..." minlength="20"></textarea>
                         </div>
                     </div>
-                    <div class="modal-footer bg-light">
-                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Vazgeç</button>
-                        <button type="submit" class="btn px-4" style="background-color: #fd7e14; border-color: #fd7e14; color: white;">İtirazı Gönder</button>
+                    <div class="modal-footer" style="background: #f8fafc; border-top: 1px solid #e5eaf2;">
+                        <button type="button" class="btn btn-light border text-secondary px-3" data-bs-dismiss="modal">Vazgeç</button>
+                        <button type="submit" class="btn btn-soft-objection px-4">İtirazı Gönder</button>
                     </div>
                 </form>
             </div>

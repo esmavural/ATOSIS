@@ -501,7 +501,6 @@ body {
         transform: translateY(-1px);
     }
 
-/* Main Header - Tam geniþlikte, sidebar ile kesintisiz birleþen yapý */
 /* Main Header - Sidebar ile birlikte saða/sola kayan yapý */
 .main-header {
     position: sticky;
@@ -1205,6 +1204,63 @@ body.sidebar-closed .main-content {
         background-color: #dbeafe !important;
         color: #1e40af !important;
     }
+
+.btn-soft-objection {
+    background-color: #fff7ed !important;
+    color: #c2410c !important;
+    border: 1px solid #fed7aa !important;
+    font-weight: 600;
+    border-radius: 9px;
+    transition: all 0.2s ease;
+}
+
+    .btn-soft-objection:hover {
+        background-color: #ffedd5 !important;
+        border-color: #fdba74 !important;
+        color: #9a3412 !important;
+    }
+
+.alert-info {
+    background-color: #f0f9ff !important;
+    color: #0369a1 !important;
+    border: 1px solid #bae6fd !important;
+    border-radius: 12px;
+}
+
+/* Baþvuru Süreci Kapalý Kartý */
+.process-closed-card {
+    background: #ffffff;
+    border: 1px solid var(--surface-border);
+    border-radius: 16px;
+    padding: 52px 28px;
+    box-shadow: 0 4px 20px rgba(15, 23, 42, 0.04);
+}
+
+.process-closed-icon {
+    width: 64px;
+    height: 64px;
+    border-radius: 16px;
+    background: #fffbeb;
+    color: #d97706;
+    border: 1px solid #fde68a;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.75rem;
+    margin-bottom: 18px;
+}
+
+.process-closed-range {
+    display: inline-flex;
+    align-items: center;
+    background: #f1f5f9;
+    color: #334155;
+    border: 1px solid #dbe3ef;
+    border-radius: 999px;
+    padding: 8px 18px;
+    font-size: 13px;
+    font-weight: 600;
+}
 
 /* Genel Rozetleri (Tablo, Komisyon Kararlarý, Faaliyet Kartlarý) Yumuþatma */
 .badge.bg-success {
