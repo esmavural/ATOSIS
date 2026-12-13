@@ -18,6 +18,16 @@
     <link rel="stylesheet" href="~/css/site.css" />
 </head>
 <body>
+    <div id="loginLoadingOverlay" class="login-loading-overlay" aria-hidden="true">
+        <div class="login-loading-card">
+            <div class="login-hourglass-badge">
+                <i class="fas fa-hourglass-half login-hourglass-anim"></i>
+            </div>
+            <h4>Giriş yapılıyor, lütfen bekleyiniz...</h4>
+            <p>Bilgileriniz doğrulanıyor ve oturumunuz hazırlanıyor.</p>
+        </div>
+    </div>
+
     <div class="login-container">
         <div class="login-card">
             <div class="login-header">
@@ -40,10 +50,9 @@
                 <form method="post" id="loginForm" autocomplete="on">
                     <div class="mb-3">
                         <label for="Email" class="form-label">Kullanıcı Adı veya E-Posta</label>
-                        <!-- oninput kısmındaki kısıtlamayı kaldırdık -->
                         <input asp-for="Email" class="form-control" placeholder="Kullanıcı adı veya e-posta" autocomplete="username" required />
                     </div>
-                    
+
                     <div class="mb-3">
                         <label for="Password" class="form-label">Şifre</label>
                         <div class="password-wrapper">
@@ -55,7 +64,35 @@
                         </div>
                     </div>
 
-                    <button type="submit" class="btn-login">
+                    @if (Model.ShowCaptcha)
+                    {
+                        <div class="captcha-box mb-3">
+                            <label for="CaptchaInput" class="form-label d-flex align-items-center gap-2">
+                                <i class="fas fa-shield-halved text-primary"></i>
+                                <span>Güvenlik Kodu</span>
+                            </label>
+                            <div class="d-flex align-items-center gap-2">
+                                <img id="captchaImage"
+                                     src="/Login?handler=Captcha&t=@DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()"
+                                     alt="Güvenlik Kodu"
+                                     class="captcha-img" />
+                                <button type="button" class="btn btn-outline-secondary btn-sm captcha-refresh-btn" onclick="refreshCaptcha()" title="Kodu Yenile">
+                                    <i class="fas fa-rotate-right"></i>
+                                </button>
+                            </div>
+                            <input type="text"
+                                   id="CaptchaInput"
+                                   name="CaptchaInput"
+                                   class="form-control mt-2"
+                                   placeholder="Yukarıdaki güvenlik kodunu giriniz"
+                                   autocomplete="off"
+                                   maxlength="6"
+                                   style="text-transform: uppercase; letter-spacing: 0.14em; font-weight: 600;"
+                                   required />
+                        </div>
+                    }
+
+                    <button type="submit" id="loginSubmitBtn" class="btn-login">
                         Giriş Yap
                     </button>
                 </form>

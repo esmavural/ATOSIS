@@ -1530,3 +1530,103 @@ html.index-page body > .container {
     html.index-page body > .container > main {
         padding-bottom: 0 !important;
     }
+
+/* Giriþ Bekleme (Kum Saati) ve Güvenlik Kodu (CAPTCHA) */
+.login-loading-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.45);
+    backdrop-filter: blur(4px);
+    z-index: 9999;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+
+    .login-loading-overlay.show {
+        display: flex;
+    }
+
+.login-loading-card {
+    background: #ffffff;
+    border: 1px solid var(--surface-border);
+    border-radius: 16px;
+    padding: 32px 38px;
+    text-align: center;
+    box-shadow: 0 20px 50px rgba(15, 23, 42, 0.22);
+    max-width: 340px;
+    width: 100%;
+}
+
+.login-hourglass-badge {
+    width: 68px;
+    height: 68px;
+    border-radius: 18px;
+    background: #eff6ff;
+    color: var(--primary-color);
+    border: 1px solid #bfdbfe;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.85rem;
+    margin-bottom: 16px;
+}
+
+.login-hourglass-anim {
+    animation: hourglassFlip 1.6s ease-in-out infinite;
+}
+
+@keyframes hourglassFlip {
+    0% {
+        transform: rotate(0deg);
+    }
+
+    45% {
+        transform: rotate(180deg);
+    }
+
+    55% {
+        transform: rotate(180deg);
+    }
+
+    100% {
+        transform: rotate(360deg);
+    }
+}
+
+.login-loading-card h4 {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--primary-color);
+    margin: 0 0 6px 0;
+}
+
+.login-loading-card p {
+    font-size: 13px;
+    color: var(--text-muted);
+    margin: 0;
+}
+
+.captcha-box {
+    background: #f8fafc;
+    border: 1px solid #dbe3ef;
+    border-radius: 10px;
+    padding: 12px 14px;
+}
+
+.captcha-img {
+    height: 44px;
+    border-radius: 8px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+}
+
+.captcha-refresh-btn {
+    height: 44px;
+    width: 44px;
+    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}

@@ -1,5 +1,7 @@
 // LOGIN SAYFASI JAVASCRIPT
 
+// LOGIN SAYFASI JAVASCRIPT
+
 function togglePassword() {
     const passwordInput = document.getElementById('Password');
     const buttonIcon = document.getElementById('togglePasswordIcon');
@@ -14,6 +16,42 @@ function togglePassword() {
         buttonIcon.classList.add('fa-eye-slash');
     }
 }
+
+function refreshCaptcha() {
+    const img = document.getElementById('captchaImage');
+    if (img) {
+        img.src = '/Login?handler=Captcha&t=' + Date.now();
+    }
+    const input = document.getElementById('CaptchaInput');
+    if (input) {
+        input.value = '';
+        input.focus();
+    }
+}
+
+document.addEventListener('DOMContentLoaded', function () {
+    const loginForm = document.getElementById('loginForm');
+    const overlay = document.getElementById('loginLoadingOverlay');
+    const submitBtn = document.getElementById('loginSubmitBtn');
+
+    if (loginForm && overlay) {
+        loginForm.addEventListener('submit', function () {
+            overlay.classList.add('show');
+            if (submitBtn) {
+                submitBtn.disabled = true;
+            }
+        });
+    }
+});
+
+window.addEventListener('pageshow', function (event) {
+    if (event.persisted) {
+        const overlay = document.getElementById('loginLoadingOverlay');
+        const submitBtn = document.getElementById('loginSubmitBtn');
+        if (overlay) overlay.classList.remove('show');
+        if (submitBtn) submitBtn.disabled = false;
+    }
+});
 
 
 // GENEL NAVİGASYON VE SIDEBAR
