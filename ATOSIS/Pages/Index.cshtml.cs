@@ -577,7 +577,7 @@ namespace ATOSIS.Pages
             if (!userId.HasValue) return RedirectToPage("/Login");
 
             aciklama = (aciklama ?? "").Trim();
-            var gecerliTurler = new[] { "BASVURU", "DOSYA_YUKLEME", "ITIRAZ" };
+            var gecerliTurler = new[] { "BASVURU", "DOSYA_YUKLEME", "ITIRAZ", "BIRIM_DEGERLENDIRME", "ATDDIK_DEGERLENDIRME" };
             if (!gecerliTurler.Contains(islemTuru))
             {
                 TempData["HataMesaji"] = "Geçersiz işlem türü seçildi.";
@@ -662,23 +662,25 @@ namespace ATOSIS.Pages
 
             await LoadSurecTakvimiAsync();
 
-            if (selectedRolId == 4)
-            {
-                if (!IsAtddikIncelemeAcik && !IsItirazDegerlendirmeAcik)
-                    return new JsonResult(new { success = false, message = "ATDDİK değerlendirme takvimi dışında işlem yapılamaz." });
-            }
-            else if (selectedRolId == 3)
-            {
-                if (!IsBirimIncelemeAcik)
-                    return new JsonResult(new { success = false, message = "Birim inceleme süreci kapalıdır. İşlem yapılamaz." });
-            }
-
             var dosya = await _context.BasvuruDosyalari
                 .Include(d => d.Basvuru)
                 .ThenInclude(b => b != null ? b.Kullanici : null)
                 .FirstOrDefaultAsync(d => d.Id == fileId);
 
-            if (dosya == null) return new JsonResult(new { success = false });
+            if (dosya?.Basvuru == null) return new JsonResult(new { success = false });
+
+            if (selectedRolId == 4)
+            {
+                bool hasAtddikIstisna = await HasActiveExceptionAsync(dosya.Basvuru.KullaniciId, "ATDDIK_DEGERLENDIRME");
+                if (!IsAtddikIncelemeAcik && !IsItirazDegerlendirmeAcik && !hasAtddikIstisna)
+                    return new JsonResult(new { success = false, message = "ATDDİK değerlendirme takvimi dışında işlem yapılamaz." });
+            }
+            else if (selectedRolId == 3)
+            {
+                bool hasBirimIstisna = await HasActiveExceptionAsync(dosya.Basvuru.KullaniciId, "BIRIM_DEGERLENDIRME");
+                if (!IsBirimIncelemeAcik && !hasBirimIstisna)
+                    return new JsonResult(new { success = false, message = "Birim inceleme süreci kapalıdır. İşlem yapılamaz." });
+            }
 
             if (selectedRolId == 3)
             {
@@ -721,10 +723,6 @@ namespace ATOSIS.Pages
                 return new JsonResult(new { success = false, message = "Yetkisiz işlem." });
 
             await LoadSurecTakvimiAsync();
-            if (selectedRolId == 4 && !IsAtddikIncelemeAcik && !IsItirazDegerlendirmeAcik)
-                return new JsonResult(new { success = false, message = "ATDDİK değerlendirme takvimi kapalıdır." });
-            if (selectedRolId == 3 && !IsBirimIncelemeAcik)
-                return new JsonResult(new { success = false, message = "Birim inceleme takvimi kapalıdır." });
 
             var faaliyet = await _context.BasvuruFaaliyetleri
                 .Include(f => f.Basvuru).ThenInclude(b => b != null ? b.Kullanici : null)
@@ -732,6 +730,11 @@ namespace ATOSIS.Pages
 
             if (faaliyet?.Basvuru == null)
                 return new JsonResult(new { success = false, message = "Faaliyet bulunamadı." });
+
+            if (selectedRolId == 4 && !IsAtddikIncelemeAcik && !IsItirazDegerlendirmeAcik && !await HasActiveExceptionAsync(faaliyet.Basvuru.KullaniciId, "ATDDIK_DEGERLENDIRME"))
+                return new JsonResult(new { success = false, message = "ATDDİK değerlendirme takvimi kapalıdır." });
+            if (selectedRolId == 3 && !IsBirimIncelemeAcik && !await HasActiveExceptionAsync(faaliyet.Basvuru.KullaniciId, "BIRIM_DEGERLENDIRME"))
+                return new JsonResult(new { success = false, message = "Birim inceleme takvimi kapalıdır." });
 
             if (selectedRolId == 3)
             {
@@ -2031,7 +2034,8 @@ namespace ATOSIS.Pages
                     };
                 }).ToList();
 
-
+                bool hasBirimDegerlendirmeIstisna = await HasActiveExceptionAsync(basvuru.KullaniciId, "BIRIM_DEGERLENDIRME");
+                bool hasAtddikDegerlendirmeIstisna = await HasActiveExceptionAsync(basvuru.KullaniciId, "ATDDIK_DEGERLENDIRME");
                 return new JsonResult(new
                 {
                     Id = basvuru.Id,
@@ -2044,6 +2048,8 @@ namespace ATOSIS.Pages
                     Tarih = basvuru.OlusturulmaTarihi?.ToString("dd.MM.yyyy HH:mm") ?? "-",
                     Durum = gosterilecekDurum,
                     DurumId = basvuru.DurumId,
+                    HasBirimIstisna = hasBirimDegerlendirmeIstisna,
+                    HasAtddikIstisna = hasAtddikDegerlendirmeIstisna,
                     ItirazGerekcesi = itirazGerekcesi,
                     Dosyalar = dosyalar,
                     Faaliyetler = faaliyetlerRaw.Select(f =>
@@ -2183,22 +2189,32 @@ namespace ATOSIS.Pages
 
             bool isKomisyonBaskani = false;
             int? currentKomisyonUyeId = null;
+            var nowIstisna = DateTime.Now;
+            var birimIstisnaUserIds = await _context.BireyselSureIstisnalari
+                .AsNoTracking()
+                .Where(x => x.IslemTuru == "BIRIM_DEGERLENDIRME" && x.AktifMi && x.BaslangicTarihi <= nowIstisna && x.BitisTarihi >= nowIstisna)
+                .Select(x => x.KullaniciId)
+                .Distinct()
+                .ToListAsync();
+            var atddikIstisnaUserIds = await _context.BireyselSureIstisnalari
+                .AsNoTracking()
+                .Where(x => x.IslemTuru == "ATDDIK_DEGERLENDIRME" && x.AktifMi && x.BaslangicTarihi <= nowIstisna && x.BitisTarihi >= nowIstisna)
+                .Select(x => x.KullaniciId)
+                .Distinct()
+                .ToListAsync();
 
             if (IsAtddikRole && !IsOversightRole)
             {
                 var atddikUye = await ResolveActiveKomisyonUyeligiAsync(userId, atddikRoluMu: true);
                 if (atddikUye != null) { currentKomisyonUyeId = atddikUye.Id; CurrentKomisyonId = atddikUye.KomisyonId; }
 
-           
                 var allowedStatuses = new List<int>();
-
-                
                 if (IsAtddikIncelemeAcik) { allowedStatuses.Add(6); }
                 if (IsItirazDegerlendirmeAcik) { allowedStatuses.Add(7); }
 
-                
                 query = query.Where(b =>
                     allowedStatuses.Contains(b.DurumId) ||
+                    (atddikIstisnaUserIds.Contains(b.KullaniciId) && (b.DurumId == 6 || b.DurumId == 7)) ||
                     ((b.DurumId == 3 || b.DurumId == 4 || b.DurumId == 5) &&
                      _context.KomisyonDegerlendirmeleri.Any(kd => kd.BasvuruId == b.Id && kd.KomisyonUyeId == currentKomisyonUyeId))
                 );
@@ -2209,13 +2225,15 @@ namespace ATOSIS.Pages
                 if (birimUye != null) { currentKomisyonUyeId = birimUye.Id; CurrentKomisyonId = birimUye.KomisyonId; isKomisyonBaskani = (birimUye.UyelikTuruId == 1); }
                 query = query.Where(b => b.Kullanici != null && b.Kullanici.FakultesiId == userFacultyId);
 
-                var birimAllowedStatuses = new List<int>();
+                var birimNormalStatuses = new[] { 1, 2, 3, 4, 5 };
                 if (IsBirimIncelemeAcik || IsBirimEvrakTeslimAcik)
                 {
-                    birimAllowedStatuses.AddRange(new[] { 1, 2, 3, 4, 5 });
+                    query = query.Where(b => birimNormalStatuses.Contains(b.DurumId));
                 }
-
-                query = query.Where(b => birimAllowedStatuses.Contains(b.DurumId));
+                else
+                {
+                    query = query.Where(b => birimIstisnaUserIds.Contains(b.KullaniciId) && birimNormalStatuses.Contains(b.DurumId));
+                }
             }
             else if (!IsOversightRole)
             {
@@ -2316,6 +2334,12 @@ namespace ATOSIS.Pages
                 }
                 else { gorunenDurumAdi = b.Durum?.DurumAciklamasi ?? "-"; }
 
+                bool hasDegerlendirmeIstisnasi = false;
+                if (IsAtddikRole && !IsOversightRole)
+                    hasDegerlendirmeIstisnasi = atddikIstisnaUserIds.Contains(b.KullaniciId);
+                else if (IsKomisyonRole && !IsAtddikRole && !IsOversightRole)
+                    hasDegerlendirmeIstisnasi = birimIstisnaUserIds.Contains(b.KullaniciId);
+
                 return new BasvuruOzetDto
                 {
                     Id = b.Id,
@@ -2327,7 +2351,8 @@ namespace ATOSIS.Pages
                     DurumId = gorunenDurumId,
                     BeyanPuan = (b.OnaylananPuan.HasValue && b.OnaylananPuan.Value > 0 ? b.OnaylananPuan.Value : (b.BeyanEdilenPuan ?? 0)).ToString("F2", System.Globalization.CultureInfo.InvariantCulture),
                     SonKararAciklama = b.SonKararAciklama,
-                    IsRevisedReturn = resubmitMevcut
+                    IsRevisedReturn = resubmitMevcut,
+                    HasDegerlendirmeIstisnasi = hasDegerlendirmeIstisnasi
                 };
             }).ToList();
 
@@ -2673,9 +2698,12 @@ namespace ATOSIS.Pages
 
             await LoadSurecTakvimiAsync();
             bool kisiselDosyaIzni = await HasActiveExceptionAsync(userId.Value, "DOSYA_YUKLEME")
-                                 || await HasActiveExceptionAsync(userId.Value, "BASVURU");
+                     || await HasActiveExceptionAsync(userId.Value, "BASVURU");
+            bool kisiselRevizeIzni = kisiselDosyaIzni
+                                  || await HasActiveExceptionAsync(userId.Value, "BIRIM_DEGERLENDIRME")
+                                  || await HasActiveExceptionAsync(userId.Value, "ATDDIK_DEGERLENDIRME");
 
-            if (basvuru.DurumId == 5 && !IsBasvuruAcik && !IsBirimIncelemeAcik && !IsAtddikIncelemeAcik && !kisiselDosyaIzni)
+            if (basvuru.DurumId == 5 && !IsBasvuruAcik && !IsBirimIncelemeAcik && !IsAtddikIncelemeAcik && !kisiselRevizeIzni)
             {
                 TempData["HataMesaji"] = "Dosya yükleme süreniz dolmuştur. Yetkili kişiden ek süre talep ediniz.";
                 return RedirectToPage();
@@ -2949,17 +2977,18 @@ namespace ATOSIS.Pages
 
             if (selectedRolId == 4)
             {
-                if (basvuru.DurumId == 7 && !IsItirazDegerlendirmeAcik)
+                bool hasAtddikIstisna = await HasActiveExceptionAsync(basvuru.KullaniciId, "ATDDIK_DEGERLENDIRME");
+                if (basvuru.DurumId == 7 && !IsItirazDegerlendirmeAcik && !hasAtddikIstisna)
                 {
                     TempData["HataMesaji"] = "Şu an İtiraz Değerlendirme süreci kapalıdır.";
                     return RedirectToPage();
                 }
-                if (basvuru.DurumId == 6 && !IsAtddikIncelemeAcik)
+                if (basvuru.DurumId == 6 && !IsAtddikIncelemeAcik && !hasAtddikIstisna)
                 {
                     TempData["HataMesaji"] = "Şu an ATDDİK İlk İnceleme süreci kapalıdır.";
                     return RedirectToPage();
                 }
-                if (!IsAtddikIncelemeAcik && !IsItirazDegerlendirmeAcik)
+                if (!IsAtddikIncelemeAcik && !IsItirazDegerlendirmeAcik && !hasAtddikIstisna)
                 {
                     TempData["HataMesaji"] = "Şu an ATDDİK değerlendirme süreci içerisinde değilsiniz.";
                     return RedirectToPage();
@@ -2967,7 +2996,8 @@ namespace ATOSIS.Pages
             }
             else
             {
-                if (!IsBirimIncelemeAcik)
+                bool hasBirimIstisna = await HasActiveExceptionAsync(basvuru.KullaniciId, "BIRIM_DEGERLENDIRME");
+                if (!IsBirimIncelemeAcik && !hasBirimIstisna)
                 {
                     TempData["HataMesaji"] = "Şu an Birim Komisyonu inceleme süreci içerisinde değilsiniz.";
                     return RedirectToPage();
@@ -3163,12 +3193,6 @@ namespace ATOSIS.Pages
         {
             await LoadSurecTakvimiAsync();
 
-            if (!IsBirimEvrakTeslimAcik)
-            {
-                TempData["HataMesaji"] = "İşlem Başarısız: Evrak teslim süresi (Komisyona Gönderme Tarihi) dışındasınız.";
-                return RedirectToPage();
-            }
-
             if (CurrentUserIsOversight()) return RedirectToPage("/Index");
             var userId = HttpContext.Session.GetInt32("UserId");
             if (!userId.HasValue) return RedirectToPage("/Login");
@@ -3193,6 +3217,12 @@ namespace ATOSIS.Pages
             if (basvuru == null)
             {
                 TempData["HataMesaji"] = "Başvuru kaydı bulunamadı.";
+                return RedirectToPage();
+            }
+
+            if (!IsBirimEvrakTeslimAcik && !await HasActiveExceptionAsync(basvuru.KullaniciId, "BIRIM_DEGERLENDIRME"))
+            {
+                TempData["HataMesaji"] = "İşlem Başarısız: Evrak teslim süresi (Komisyona Gönderme Tarihi) dışındasınız.";
                 return RedirectToPage();
             }
 
@@ -3254,12 +3284,6 @@ namespace ATOSIS.Pages
         {
             await LoadSurecTakvimiAsync();
 
-            if (!IsBirimEvrakTeslimAcik)
-            {
-                TempData["HataMesaji"] = "İşlem Başarısız: Evrak teslim süresi (Komisyona Gönderme Tarihi) dışındasınız.";
-                return RedirectToPage();
-            }
-
             if (CurrentUserIsOversight()) return RedirectToPage("/Index");
             var userId = HttpContext.Session.GetInt32("UserId");
             if (!userId.HasValue) return RedirectToPage("/Login");
@@ -3284,6 +3308,12 @@ namespace ATOSIS.Pages
             if (basvuru == null)
             {
                 TempData["HataMesaji"] = "Başvuru kaydı bulunamadı.";
+                return RedirectToPage();
+            }
+
+            if (!IsBirimEvrakTeslimAcik && !await HasActiveExceptionAsync(basvuru.KullaniciId, "BIRIM_DEGERLENDIRME"))
+            {
+                TempData["HataMesaji"] = "İşlem Başarısız: Evrak teslim süresi (Komisyona Gönderme Tarihi) dışındasınız.";
                 return RedirectToPage();
             }
 
@@ -3324,12 +3354,6 @@ namespace ATOSIS.Pages
         public async Task<IActionResult> OnPostApproveMultipleDispatchToAtddikAsync(string? basvuruIds)
         {
             await LoadSurecTakvimiAsync();
-
-            if (!IsBirimEvrakTeslimAcik)
-            {
-                TempData["HataMesaji"] = "İşlem Başarısız: Evrak teslim süresi (Komisyona Gönderme Tarihi) dışındasınız.";
-                return RedirectToPage();
-            }
 
             if (CurrentUserIsOversight()) return RedirectToPage("/Index");
             var userId = HttpContext.Session.GetInt32("UserId");
@@ -3387,6 +3411,23 @@ namespace ATOSIS.Pages
             {
                 TempData["HataMesaji"] = "Sevk edilebilecek uygun (formları yüklenmiş) başvuru bulunamadı.";
                 return RedirectToPage();
+            }
+
+            if (!IsBirimEvrakTeslimAcik)
+            {
+                var simdiIstisna = DateTime.Now;
+                var birimIstisnaUsers = new HashSet<int>(await _context.BireyselSureIstisnalari
+                    .AsNoTracking()
+                    .Where(x => x.IslemTuru == "BIRIM_DEGERLENDIRME" && x.AktifMi && x.BaslangicTarihi <= simdiIstisna && x.BitisTarihi >= simdiIstisna)
+                    .Select(x => x.KullaniciId)
+                    .ToListAsync());
+
+                basvurular = basvurular.Where(b => birimIstisnaUsers.Contains(b.KullaniciId)).ToList();
+                if (basvurular.Count == 0)
+                {
+                    TempData["HataMesaji"] = "İşlem Başarısız: Evrak teslim süresi (Komisyona Gönderme Tarihi) dışındasınız.";
+                    return RedirectToPage();
+                }
             }
 
             var simdi = DateTime.Now;
@@ -3551,11 +3592,11 @@ namespace ATOSIS.Pages
                 return new JsonResult(new { success = false, message = "Bu işlem yalnızca ATDDİK üyelerine açıktır." });
 
             await LoadSurecTakvimiAsync();
-            if (!IsAtddikIncelemeAcik && !IsItirazDegerlendirmeAcik)
-                return new JsonResult(new { success = false, message = "ATDDİK değerlendirme takvimi dışında puan güncellenemez." });
-
             var basvuru = await _context.Basvurular.FindAsync(basvuruId);
             if (basvuru == null) return new JsonResult(new { success = false, message = "Başvuru bulunamadı." });
+
+            if (!IsAtddikIncelemeAcik && !IsItirazDegerlendirmeAcik && !await HasActiveExceptionAsync(basvuru.KullaniciId, "ATDDIK_DEGERLENDIRME"))
+                return new JsonResult(new { success = false, message = "ATDDİK değerlendirme takvimi dışında puan güncellenemez." });
 
             if (!TryParseDecimalFlexible(onayPuan, out var onayPuanParsed))
                 return new JsonResult(new { success = false, message = "Puan formatı geçersiz." });
@@ -3599,6 +3640,7 @@ namespace ATOSIS.Pages
         }
         public class BasvuruOzetDto
         {
+            public bool HasDegerlendirmeIstisnasi { get; set; }
             public int Id { get; set; }
             public string BasvuruNo { get; set; }
             public string? BasvuruSahibi { get; set; }
@@ -3667,6 +3709,7 @@ namespace ATOSIS.Pages
 
         public class KomisyonKararSatiriDto
         {
+            public bool HasDegerlendirmeIstisnasi { get; set; }
             public int BasvuruId { get; set; }
             public string BasvuruNo { get; set; } = string.Empty;
             public string BasvuruSahibi { get; set; } = string.Empty;
@@ -3826,7 +3869,8 @@ namespace ATOSIS.Pages
                     DurumId = viewDurumId,
                     FormlarYuklendiMi = formlarYuklendiMi,
                     UyeKararlariHtml = uyeKararlarHtmlList.Count == 0 ? "<span class='text-muted small'>Üye Atanmamış</span>" : string.Join("<br/>", uyeKararlarHtmlList),
-                    BaskanKarari = baskanMetni
+                    BaskanKarari = baskanMetni,
+                    HasDegerlendirmeIstisnasi = b.HasDegerlendirmeIstisnasi
                 };
             }).ToList();
         }

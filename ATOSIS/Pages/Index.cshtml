@@ -545,9 +545,9 @@
                 </div>
 
                 @{
-                    bool canBaskanSevkPanel = !Model.IsAtddikRole && !Model.IsOversightRole && Model.IsKomisyonBaskani && Model.IsBirimEvrakTeslimAcik;
+                    bool canBaskanSevkPanel = !Model.IsAtddikRole && !Model.IsOversightRole && Model.IsKomisyonBaskani && (Model.IsBirimEvrakTeslimAcik || Model.KomisyonKararlari.Any(x => x.HasDegerlendirmeIstisnasi && x.DurumId == 3 && x.FormlarYuklendiMi));
                     var birimSevkBekleyenler = canBaskanSevkPanel
-                    ? Model.KomisyonKararlari.Where(x => x.DurumId == 3 && x.FormlarYuklendiMi).ToList()
+                    ? Model.KomisyonKararlari.Where(x => x.DurumId == 3 && x.FormlarYuklendiMi && (Model.IsBirimEvrakTeslimAcik || x.HasDegerlendirmeIstisnasi)).ToList()
                     : new List<ATOSIS.Pages.IndexModel.KomisyonKararSatiriDto>();
                 }
                 <div class="mt-4">
@@ -636,7 +636,7 @@
                                                         }
                                                         else
                                                         {
-                                                            <button class="btn btn-sm btn-soft-primary px-3 text-nowrap" style="font-size: 12.5px;" onclick="checkStatusAndOpenModal('@item.BasvuruId', @item.DurumId)">
+                                                            <button class="btn btn-sm btn-soft-primary px-3 text-nowrap" style="font-size: 12.5px;" onclick="checkStatusAndOpenModal('@item.BasvuruId', @item.DurumId, @item.HasDegerlendirmeIstisnasi.ToString().ToLower())">
                                                                 <i class="bi bi-pencil-square me-1"></i> Oylama / İnceleme
                                                             </button>
                                                         }
@@ -652,17 +652,17 @@
                                                         }
                                                         else
                                                         {
-                                                            if (Model.IsBirimEvrakTeslimAcik && item.DurumId == 3)
+                                                            if ((Model.IsBirimEvrakTeslimAcik || item.HasDegerlendirmeIstisnasi) && item.DurumId == 3)
                                                             {
                                                                 if (!item.FormlarYuklendiMi)
                                                                 {
-                                                                    <button class="btn btn-sm btn-primary shadow-sm fw-bold mb-1" onclick="openFinalizeModal('@item.BasvuruId', '@item.BasvuruNo')">
+                                                                    <button class="btn btn-sm btn-primary shadow-sm fw-bold mb-1" onclick="openFinalizeModal('@item.BasvuruId', '@item.BasvuruNo', @item.HasDegerlendirmeIstisnasi.ToString().ToLower())">
                                                                         <i class="bi bi-check-all"></i> Başvuruyu Tamamla
                                                                     </button>
                                                                 }
                                                                 else if (Model.IsKomisyonBaskani)
                                                                 {
-                                                                    <button class="btn btn-sm btn-primary shadow-sm fw-bold mb-1" onclick="confirmDispatchToAtddik('@item.BasvuruId', '@item.BasvuruNo')">
+                                                                    <button class="btn btn-sm btn-primary shadow-sm fw-bold mb-1" onclick="confirmDispatchToAtddik('@item.BasvuruId', '@item.BasvuruNo', @item.HasDegerlendirmeIstisnasi.ToString().ToLower())">
                                                                         <i class="bi bi-send-check me-1"></i> ATDDİK'e Sevk Et
                                                                     </button>
                                                                 }
@@ -673,8 +673,8 @@
                                                                     </span>
                                                                 }
                                                             }
-                                                            <button class="btn btn-sm btn-outline-secondary fw-bold" onclick="checkStatusAndOpenModal('@item.BasvuruId', @item.DurumId)">
-                                                                <i class="bi bi-search"></i> @(Model.IsBirimIncelemeAcik ? "İncele / Oyla" : "Detayları Gör")
+                                                            <button class="btn btn-sm btn-outline-secondary fw-bold" onclick="checkStatusAndOpenModal('@item.BasvuruId', @item.DurumId, @item.HasDegerlendirmeIstisnasi.ToString().ToLower())">
+                                                                <i class="bi bi-search"></i> @((Model.IsBirimIncelemeAcik || item.HasDegerlendirmeIstisnasi) ? "İncele / Oyla" : "Detayları Gör")
                                                             </button>
                                                         }
                                                     }
@@ -859,7 +859,7 @@
                                         </td>
                                         <td class="fw-bold text-primary">@item.BeyanPuan</td>
                                         <td class="text-center">
-                                            <button type="button" class="btn btn-primary btn-sm px-3" onclick="checkStatusAndOpenModal('@item.Id', @item.DurumId)">
+                                            <button type="button" class="btn btn-primary btn-sm px-3" onclick="checkStatusAndOpenModal('@item.Id', @item.DurumId, @item.HasDegerlendirmeIstisnasi.ToString().ToLower())">
                                                 <i class="bi bi-eye me-1"></i> Detaylı İncele
                                             </button>
                                         </td>
@@ -1913,7 +1913,7 @@
                 <div class="card shadow-sm border-0 rounded-3 overflow-hidden mt-4">
                     <div class="card-header bg-atos-blue text-white py-3">
                         <h5 class="mb-0 small fw-bold text-uppercase">
-                            <i class="bi bi-person-lock me-2"></i>Kişiye Özel Süre İstisnası Tanımla (Başvuru / Dosya Yükleme / İtiraz)
+                            <i class="bi bi-person-lock me-2"></i>Kişiye Özel Süre İstisnası Tanımla (Başvuru / Dosya Yükleme / İtiraz / Komisyon)
                         </h5>
                     </div>
                     <form method="post" asp-page-handler="AddBireyselIstisna">
@@ -1934,9 +1934,11 @@
                                 <div class="col-md-2">
                                     <label class="form-label fw-bold small">İzin Türü</label>
                                     <select name="islemTuru" class="form-select form-select-sm" required>
-                                        <option value="BASVURU">Yeni Başvuru</option>
-                                        <option value="DOSYA_YUKLEME">Dosya Yükleme</option>
-                                        <option value="ITIRAZ">İtiraz Başvurusu</option>
+                                            <option value="BASVURU">Yeni Başvuru</option>
+                                            <option value="DOSYA_YUKLEME">Dosya Yükleme</option>
+                                            <option value="ITIRAZ">İtiraz Başvurusu</option>
+                                            <option value="BIRIM_DEGERLENDIRME">Bilim Komisyonu Değerlendirme</option>
+                                            <option value="ATDDIK_DEGERLENDIRME">Ana Komisyon (ATDDİK) Değerlendirme</option>
                                     </select>
                                 </div>
                                 <div class="col-md-3">
@@ -2481,14 +2483,14 @@
             </div>
         </div>
     </div>
-    @if (Model.IsKomisyonBaskani && !Model.IsAtddikRole && !Model.IsOversightRole && Model.IsBirimEvrakTeslimAcik)
+    @if (Model.IsKomisyonBaskani && !Model.IsAtddikRole && !Model.IsOversightRole && (Model.IsBirimEvrakTeslimAcik || Model.KomisyonKararlari.Any(x => x.HasDegerlendirmeIstisnasi)))
     {
         <form method="post" asp-page-handler="ApproveDispatchToAtddik" id="singleDispatchForm" class="d-none">
             @Html.AntiForgeryToken()
             <input type="hidden" name="basvuruId" id="singleDispatchBasvuruId" />
         </form>
 
-        var topluSevkListesi = Model.KomisyonKararlari.Where(x => x.DurumId == 3 && x.FormlarYuklendiMi).ToList();
+        var topluSevkListesi = Model.KomisyonKararlari.Where(x => x.DurumId == 3 && x.FormlarYuklendiMi && (Model.IsBirimEvrakTeslimAcik || x.HasDegerlendirmeIstisnasi)).ToList();
         <div class="modal fade" id="bulkCompletedListModal" tabindex="-1" aria-hidden="true">
             <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
                 <div class="modal-content border-0 shadow-lg">
@@ -2537,8 +2539,7 @@
                                             {
                                                 <tr>
                                                     <td class="text-center">
-                                                        <input type="checkbox" class="form-check-input bulk-completed-cb" value="@s.BasvuruId" data-no="@s.BasvuruNo" checked onchange="syncBulkModalSelectAll()" />
-                                                    </td>
+                                                                                                            </td><input type="checkbox" class="form-check-input bulk-completed-cb" value="@s.BasvuruId" data-no="@s.BasvuruNo" data-has-istisna="@(s.HasDegerlendirmeIstisnasi ? "1" : "0")" checked onchange="syncBulkModalSelectAll()" />
                                                     <td><strong>@s.BasvuruNo</strong></td>
                                                     <td>@s.BasvuruSahibi</td>
                                                     <td class="small">@s.BaskanKarari</td>
@@ -3228,7 +3229,7 @@ function escHtml(str) {
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;');
 }
-function checkStatusAndOpenModal(id, statusId) {
+function checkStatusAndOpenModal(id, statusId, hasIstisna = false) {
     const isBirimTakvimAcik = @(Model.IsBirimIncelemeAcik.ToString().ToLower());
     const isAtddikTakvimAcik = @(Model.IsAtddikIncelemeAcik.ToString().ToLower());
     const isItirazTakvimAcik = @(Model.IsItirazDegerlendirmeAcik.ToString().ToLower());
@@ -3238,9 +3239,9 @@ function checkStatusAndOpenModal(id, statusId) {
     let externalLock = null;
     if (!isSekreterya) {
         if (isAtddikRole) {
-            if (!isAtddikTakvimAcik && !isItirazTakvimAcik) externalLock = 'atddik-takvim';
+            if (!isAtddikTakvimAcik && !isItirazTakvimAcik && !hasIstisna) externalLock = 'atddik-takvim';
         } else {
-            if (!isBirimTakvimAcik) externalLock = 'birim-takvim';
+            if (!isBirimTakvimAcik && !hasIstisna) externalLock = 'birim-takvim';
             else if (statusId >= 3 && statusId !== 5) externalLock = 'birim-oy-tamam';
         }
     }

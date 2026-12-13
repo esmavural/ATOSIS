@@ -272,7 +272,7 @@ function openFinalizeModal(id, no) {
         Swal.fire('Yetkisiz İşlem', 'Bu işlemi yalnızca Birim Komisyonu üyeleri gerçekleştirebilir.', 'warning');
         return;
     }
-    if (!window.isBirimEvrakTeslimAcik) {
+    if (!window.isBirimEvrakTeslimAcik && !hasIstisna) {
         Swal.fire({
             icon: 'warning',
             title: 'Süreç Tamamlanamaz',
@@ -298,12 +298,12 @@ function openFinalizeModal(id, no) {
     }
 }
 
-function confirmDispatchToAtddik(id, no) {
+function confirmDispatchToAtddik(id, no, hasIstisna = false) {
     if (!window.isKomisyonBaskani) {
         Swal.fire('Yetkisiz İşlem', 'ATDDİK\'e sevk etme yetkisi yalnızca Birim Komisyonu Başkanına aittir.', 'warning');
         return;
     }
-    if (!window.isBirimEvrakTeslimAcik) {
+    if (!window.isBirimEvrakTeslimAcik && !hasIstisna) {
         Swal.fire('Süreç Tamamlanamaz', 'Evrak teslim süresi dolmuştur veya henüz başlamamıştır.', 'warning');
         return;
     }
@@ -350,16 +350,17 @@ function confirmBulkDispatchToAtddik() {
         Swal.fire('Yetkisiz İşlem', 'Toplu sevk yetkisi yalnızca Birim Komisyonu Başkanına aittir.', 'warning');
         return;
     }
-    if (!window.isBirimEvrakTeslimAcik) {
-        Swal.fire('Süreç Tamamlanamaz', 'Evrak teslim süresi dolmuştur veya henüz başlamamıştır.', 'warning');
-        return;
-    }
-
     const checked = Array.from(document.querySelectorAll('.bulk-completed-cb:checked'));
     if (checked.length === 0) {
         Swal.fire('Uyarı', 'Lütfen ATDDİK\'e sevk edilecek en az bir başvuru seçiniz.', 'warning');
         return;
     }
+    const allHaveIstisna = checked.every(cb => cb.dataset.hasIstisna === '1');
+    if (!window.isBirimEvrakTeslimAcik && !allHaveIstisna) {
+        Swal.fire('Süreç Tamamlanamaz', 'Evrak teslim süresi dolmuştur veya henüz başlamamıştır.', 'warning');
+        return;
+    }
+
 
     const ids = checked.map(cb => cb.value);
     const listModalEl = document.getElementById('bulkCompletedListModal');
@@ -942,6 +943,8 @@ function deleteFile(fileId, btnElement) {
 function openReviewModal(id, options) {
     options = options || {};
     window.__fileReviseLocked = false;
+    window.__currentReviewHasBirimIstisna = false;
+    window.__currentReviewHasAtddikIstisna = false;
 
     var modalEl = document.getElementById('reviewModal');
     var myModal = bootstrap.Modal.getOrCreateInstance(modalEl, { focus: false });
@@ -958,6 +961,15 @@ function openReviewModal(id, options) {
     fetch('/Index?handler=ApplicationDetails&id=' + id)
         .then(response => response.json())
         .then(data => {
+            window.__currentReviewHasBirimIstisna = !!data.hasBirimIstisna;
+            window.__currentReviewHasAtddikIstisna = !!data.hasAtddikIstisna;
+            if (options.externalLock === 'birim-takvim' && window.__currentReviewHasBirimIstisna) {
+                options.externalLock = null;
+            }
+            if (options.externalLock === 'atddik-takvim' && window.__currentReviewHasAtddikIstisna) {
+                options.externalLock = null;
+            }
+
             const nameEl = document.getElementById('mdlName');
             if (nameEl) nameEl.textContent = data.adSoyad;
 
