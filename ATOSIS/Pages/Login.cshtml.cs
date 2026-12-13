@@ -79,13 +79,29 @@ namespace ATOSIS.Pages
 
         private string GenerateAndStoreCaptchaCode(int length = 5)
         {
-            const string chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-            var sb = new StringBuilder(length);
-            for (int i = 0; i < length; i++)
+            const string upperChars = "ABDEFGHJMNQRTUY";
+            const string lowerChars = "abdefghmnqrt";
+            const string digitChars = "23456789";
+            const string allChars = upperChars + lowerChars + digitChars;
+
+            var chars = new char[length];
+            chars[0] = upperChars[RandomNumberGenerator.GetInt32(upperChars.Length)];
+            chars[1] = lowerChars[RandomNumberGenerator.GetInt32(lowerChars.Length)];
+            chars[2] = digitChars[RandomNumberGenerator.GetInt32(digitChars.Length)];
+
+            for (int i = 3; i < length; i++)
             {
-                sb.Append(chars[RandomNumberGenerator.GetInt32(chars.Length)]);
+                chars[i] = allChars[RandomNumberGenerator.GetInt32(allChars.Length)];
             }
-            string code = sb.ToString();
+
+            // Karakter sıralamasını karıştır
+            for (int i = chars.Length - 1; i > 0; i--)
+            {
+                int j = RandomNumberGenerator.GetInt32(i + 1);
+                (chars[i], chars[j]) = (chars[j], chars[i]);
+            }
+
+            string code = new string(chars);
             HttpContext.Session.SetString(SessionCaptchaKey, code);
             return code;
         }
@@ -116,7 +132,7 @@ namespace ATOSIS.Pages
             for (int i = 0; i < code.Length; i++)
             {
                 int x = 22 + (i * 28) + RandomNumberGenerator.GetInt32(-2, 3);
-                int y = RandomNumberGenerator.GetInt32(28, 34);
+                int y = RandomNumberGenerator.GetInt32(27, 33);
                 int angle = RandomNumberGenerator.GetInt32(-14, 15);
                 string color = colors[RandomNumberGenerator.GetInt32(colors.Length)];
                 sb.Append($"<text x='{x}' y='{y}' fill='{color}' font-family='Arial, sans-serif' font-size='22' font-weight='700' transform='rotate({angle} {x} {y})'>{code[i]}</text>");
@@ -183,7 +199,7 @@ namespace ATOSIS.Pages
                         <style>
                             body {{ margin:0; font-family:'Plus Jakarta Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif; background:#f4f7fb; display:flex; align-items:center; justify-content:center; min-height:100vh; }}
                             .box {{ background:#fff; border:1px solid #e5eaf2; border-radius:16px; padding:32px 38px; text-align:center; box-shadow:0 20px 50px rgba(15,23,42,.12); max-width:340px; width:90%; }}
-                            .icon {{ width:64px; height:64px; border-radius:16px; background:#eff6ff; color:#1a365d; border:1px solid #bfdbfe; display:inline-flex; align-items:center; justify-content:center; margin-bottom:14px; }}
+                            .icon {{ width:64px; height:64px; background:transparent; color:#1a365d; border:none; display:inline-flex; align-items:center; justify-content:center; margin-bottom:10px; }}
                             .icon svg {{ animation: spinHourglass 1.6s ease-in-out infinite; }}
                             @keyframes spinHourglass {{ 0% {{ transform: rotate(0deg); }} 45% {{ transform: rotate(180deg); }} 55% {{ transform: rotate(180deg); }} 100% {{ transform: rotate(360deg); }} }}
                             h4 {{ margin:0 0 6px 0; color:#1a365d; font-size:16px; font-weight:700; }}
@@ -222,11 +238,11 @@ namespace ATOSIS.Pages
                 string expectedCode = HttpContext.Session.GetString(SessionCaptchaKey) ?? "";
                 string userCode = (CaptchaInput ?? "").Trim();
 
-                if (string.IsNullOrEmpty(expectedCode) || !string.Equals(userCode, expectedCode, StringComparison.OrdinalIgnoreCase))
+                if (string.IsNullOrEmpty(expectedCode) || !string.Equals(userCode, expectedCode, StringComparison.Ordinal))
                 {
                     GenerateAndStoreCaptchaCode();
                     await HttpContext.Session.CommitAsync();
-                    ErrorMessage = "Güvenlik kodu hatalı veya eksik. Lütfen kodu kontrol edip tekrar deneyiniz.";
+                    ErrorMessage = "Güvenlik kodu hatalı. Lütfen büyük ve küçük harflere dikkat ederek tekrar deneyiniz.";
                     return Page();
                 }
             }

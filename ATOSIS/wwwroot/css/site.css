@@ -1531,17 +1531,17 @@ html.index-page body > .container {
         padding-bottom: 0 !important;
     }
 
-/* Giriþ Bekleme (Kum Saati) ve Güvenlik Kodu (CAPTCHA) */
+/* Giriþ Yükleniyor (Kum Saati) - Eski Beyaz Kart Görünümü */
 .login-loading-overlay {
     position: fixed;
     inset: 0;
     background: rgba(15, 23, 42, 0.45);
     backdrop-filter: blur(4px);
-    z-index: 9999;
+    -webkit-backdrop-filter: blur(4px);
     display: none;
     align-items: center;
     justify-content: center;
-    padding: 20px;
+    z-index: 9999;
 }
 
     .login-loading-overlay.show {
@@ -1550,27 +1550,83 @@ html.index-page body > .container {
 
 .login-loading-card {
     background: #ffffff;
-    border: 1px solid var(--surface-border);
+    border: 1px solid #e5eaf2;
     border-radius: 16px;
     padding: 32px 38px;
     text-align: center;
-    box-shadow: 0 20px 50px rgba(15, 23, 42, 0.22);
+    box-shadow: 0 20px 50px rgba(15, 23, 42, 0.16);
     max-width: 340px;
-    width: 100%;
+    width: 90%;
 }
 
 .login-hourglass-badge {
-    width: 68px;
-    height: 68px;
-    border-radius: 18px;
+    width: 64px;
+    height: 64px;
+    margin: 0 auto 14px;
+    border-radius: 16px;
     background: #eff6ff;
-    color: var(--primary-color);
     border: 1px solid #bfdbfe;
-    display: inline-flex;
+    color: #1a365d;
+    display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 1.85rem;
-    margin-bottom: 16px;
+    font-size: 26px;
+    animation: hourglassSpin 1.8s ease-in-out infinite;
+}
+
+.login-loading-card h4 {
+    margin: 0 0 6px;
+    font-size: 16px;
+    font-weight: 700;
+    color: #1a365d;
+}
+
+.login-loading-card p {
+    margin: 0;
+    font-size: 13px;
+    color: #64748b;
+}
+
+@keyframes hourglassSpin {
+    0% {
+        transform: rotate(0deg);
+    }
+
+    45% {
+        transform: rotate(180deg);
+    }
+
+    50% {
+        transform: rotate(180deg);
+    }
+
+    95% {
+        transform: rotate(360deg);
+    }
+
+    100% {
+        transform: rotate(360deg);
+    }
+}
+
+#CaptchaInput::placeholder {
+    text-transform: none;
+    letter-spacing: normal;
+    font-weight: 400;
+}
+
+.login-hourglass-badge {
+    width: 64px;
+    height: 64px;
+    margin: 0 auto 10px;
+    background: transparent;
+    border: none;
+    color: #1a365d;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 30px;
+    animation: hourglassSpin 1.8s ease-in-out infinite;
 }
 
 .login-hourglass-anim {
