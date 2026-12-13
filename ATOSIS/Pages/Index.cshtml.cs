@@ -762,13 +762,31 @@ namespace ATOSIS.Pages
 
             if (karar == "Onayla")
             {
-                decimal yeniPuan = faaliyet.BeyanPuan;
+                var sonOrtakOy = await _context.BasvuruFaaliyetDegerlendirmeleri
+                    .AsNoTracking()
+                    .Where(d => d.BasvuruFaaliyetId == faaliyet.Id && d.OnayPuan != null)
+                    .OrderByDescending(d => d.Tarih)
+                    .FirstOrDefaultAsync();
+
+                // Daha önce Reddedildi (0.00) ise düz "Onayla" dendiğinde 0'da kalmasın, BeyanPuan'a dönsün
+                bool oncekiRed = faaliyet.Durum == "Reddedildi"
+                    || faaliyet.OnayPuan == 0m
+                    || (faaliyet.OnayPuan == null && sonOrtakOy?.Durum == "Reddedildi");
+
+                decimal? mevcutOrtakPuan = oncekiRed
+                    ? null
+                    : (faaliyet.OnayPuan ?? sonOrtakOy?.OnayPuan);
+
+                decimal yeniPuan = mevcutOrtakPuan ?? faaliyet.BeyanPuan;
                 if (!string.IsNullOrWhiteSpace(onayPuan) && TryParseDecimalFlexible(onayPuan, out var parsedPuan))
                     yeniPuan = Math.Max(0m, parsedPuan);
 
                 kisiselOy.Durum = "Onaylandı";
                 kisiselOy.OnayPuan = yeniPuan;
                 kisiselOy.RevizeNotu = null;
+
+                faaliyet.Durum = "Onaylandı";
+                faaliyet.OnayPuan = yeniPuan;
             }
             else if (karar == "Revize")
             {
@@ -782,6 +800,12 @@ namespace ATOSIS.Pages
                 kisiselOy.RevizeNotu = string.IsNullOrWhiteSpace(kisiselOy.RevizeNotu)
                     ? yeniNotSatiri
                     : $"{kisiselOy.RevizeNotu}\n{yeniNotSatiri}";
+
+                if (faaliyet.Durum == "Reddedildi")
+                {
+                    faaliyet.Durum = "Revize";
+                    faaliyet.OnayPuan = null;
+                }
             }
             else if (karar == "Reddet")
             {
@@ -790,6 +814,9 @@ namespace ATOSIS.Pages
                 kisiselOy.RevizeNotu = !string.IsNullOrWhiteSpace(revizeNotu)
                     ? $"({currentUserName}) {revizeNotu.Trim()}"
                     : null;
+
+                faaliyet.Durum = "Reddedildi";
+                faaliyet.OnayPuan = 0m;
             }
             else
             {
@@ -799,30 +826,34 @@ namespace ATOSIS.Pages
             kisiselOy.Tarih = DateTime.Now;
             await _context.SaveChangesAsync();
 
-            // Sadece bu komisyon üyesinin kendi güncel onay puanını hesapla (diğer üyeleri etkilemez)
+            // Tüm komisyon üyelerinde ortak görünecek güncel onay puanını hesapla ve başvuruya kaydet
             var tumFaaliyetler = await _context.BasvuruFaaliyetleri
                 .AsNoTracking()
                 .Where(f => f.BasvurularId == faaliyet.BasvurularId)
                 .ToListAsync();
 
-            var uyeOylariMap = await _context.BasvuruFaaliyetDegerlendirmeleri
+            var sonGuncelOyPuanMap = (await _context.BasvuruFaaliyetDegerlendirmeleri
                 .AsNoTracking()
-                .Where(d => d.BasvurularId == faaliyet.BasvurularId
-                         && d.KullaniciId == userId.Value
-                         && d.RolId == hedefRolId)
-                .ToDictionaryAsync(d => d.BasvuruFaaliyetId);
+                .Where(d => d.BasvurularId == faaliyet.BasvurularId && d.OnayPuan != null)
+                .OrderByDescending(d => d.Tarih)
+                .ToListAsync())
+                .GroupBy(d => d.BasvuruFaaliyetId)
+                .ToDictionary(g => g.Key, g => g.First().OnayPuan);
 
             var katToplam = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase);
             foreach (var item in tumFaaliyetler)
             {
-                uyeOylariMap.TryGetValue(item.Id, out var oy);
-                if (oy?.Durum == "Reddedildi") continue;
-                decimal p = oy?.OnayPuan ?? item.BeyanPuan;
+                decimal p = item.OnayPuan
+                    ?? (sonGuncelOyPuanMap.TryGetValue(item.Id, out var sonPuan) && sonPuan.HasValue ? sonPuan.Value : item.BeyanPuan);
                 var kat = string.IsNullOrWhiteSpace(item.KategoriKodu) ? "GENEL" : item.KategoriKodu;
                 katToplam[kat] = (katToplam.TryGetValue(kat, out var cur) ? cur : 0m) + p;
             }
 
             decimal yeniToplam = Math.Min(100m, katToplam.Values.Sum(v => Math.Min(30m, v)));
+            faaliyet.Basvuru.OnaylananPuan = yeniToplam;
+            await _context.SaveChangesAsync();
+            faaliyet.Basvuru.OnaylananPuan = yeniToplam;
+            await _context.SaveChangesAsync();
 
             await _logService.LogYazAsync(userId, "FAALIYET_DEGERLENDIRME", $"Üye #{userId} Faaliyet #{faaliyetId} -> {kisiselOy.Durum} (Puan: {kisiselOy.OnayPuan})", "BasvuruFaaliyetDegerlendirmeleri", kisiselOy.Id);
 
@@ -1933,8 +1964,17 @@ namespace ATOSIS.Pages
                         .Where(d => d.BasvurularId == id && d.KullaniciId == userId.Value && d.RolId == selectedRolId)
                         .ToDictionaryAsync(d => d.BasvuruFaaliyetId)
                     : new Dictionary<int, BasvuruFaaliyetDegerlendirme>();
-                
-                // <-- BURAYA EKLEYİN -->
+
+                var sonGuncelOyPuanMap = (isCommission && (selectedRolId == 3 || selectedRolId == 4))
+                    ? (await _context.BasvuruFaaliyetDegerlendirmeleri
+                        .AsNoTracking()
+                        .Where(d => d.BasvurularId == id && d.OnayPuan != null)
+                        .OrderByDescending(d => d.Tarih)
+                        .ToListAsync())
+                        .GroupBy(d => d.BasvuruFaaliyetId)
+                        .ToDictionary(g => g.Key, g => g.First().OnayPuan)
+                    : new Dictionary<int, decimal?>();
+
                 var basvuranRevizeKayitlari = (!isCommission && basvuru.DurumId == 5)
                     ? await _context.BasvuruFaaliyetDegerlendirmeleri
                         .AsNoTracking()
@@ -1953,18 +1993,26 @@ namespace ATOSIS.Pages
                 decimal gosterilecekPuanValue;
                 if (isCommission && (selectedRolId == 3 || selectedRolId == 4))
                 {
-                    var uyeKatToplam = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase);
-                    foreach (var item in faaliyetlerRaw)
+                    if (basvuru.OnaylananPuan.HasValue && (basvuru.OnaylananPuan.Value > 0 || faaliyetlerRaw.Any(f => f.OnayPuan.HasValue)))
                     {
-                        uyeFaaliyetDegerlendirmeleri.TryGetValue(item.Id, out var uyeOy);
-                        if (uyeOy?.Durum == "Reddedildi") continue;
-                        decimal p = uyeOy?.OnayPuan ?? item.BeyanPuan;
-                        var kat = string.IsNullOrWhiteSpace(item.KategoriKodu) ? "GENEL" : item.KategoriKodu;
-                        uyeKatToplam[kat] = (uyeKatToplam.TryGetValue(kat, out var cur) ? cur : 0m) + p;
+                        gosterilecekPuanValue = basvuru.OnaylananPuan.Value;
                     }
-                    gosterilecekPuanValue = faaliyetlerRaw.Count > 0
-                        ? Math.Min(100m, uyeKatToplam.Values.Sum(v => Math.Min(30m, v)))
-                        : (basvuru.BeyanEdilenPuan ?? 0m);
+                    else if (faaliyetlerRaw.Count > 0)
+                    {
+                        var uyeKatToplam = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase);
+                        foreach (var item in faaliyetlerRaw)
+                        {
+                            decimal p = item.OnayPuan
+                                ?? (sonGuncelOyPuanMap.TryGetValue(item.Id, out var sonOyPuan) && sonOyPuan.HasValue ? sonOyPuan.Value : item.BeyanPuan);
+                            var kat = string.IsNullOrWhiteSpace(item.KategoriKodu) ? "GENEL" : item.KategoriKodu;
+                            uyeKatToplam[kat] = (uyeKatToplam.TryGetValue(kat, out var cur) ? cur : 0m) + p;
+                        }
+                        gosterilecekPuanValue = Math.Min(100m, uyeKatToplam.Values.Sum(v => Math.Min(30m, v)));
+                    }
+                    else
+                    {
+                        gosterilecekPuanValue = basvuru.BeyanEdilenPuan ?? 0m;
+                    }
                 }
                 else
                 {
@@ -2026,8 +2074,8 @@ namespace ATOSIS.Pages
                     Unvan = basvuru.Kullanici?.Unvan?.UnvanAdi ?? "-",
                     Donem = basvuru.AkademikDonem?.DonemAdi ?? "-",
                     BeyanPuan = FormatScoreInvariant(basvuru.BeyanEdilenPuan),
-                    OnaylananPuan = FormatScoreInvariant(gosterilecekPuanValue),
-                    IsPointRevised = (basvuru.OnaylananPuan.HasValue && basvuru.OnaylananPuan > 0 && Math.Abs(basvuru.OnaylananPuan.Value - (basvuru.BeyanEdilenPuan ?? 0)) > 0.0001m),
+                    OnaylananPuan = FormatScoreInvariant((!isStaff && !detaylariGoster) ? (basvuru.BeyanEdilenPuan ?? 0m) : gosterilecekPuanValue),
+                    IsPointRevised = (detaylariGoster && isAtddikFinal && basvuru.OnaylananPuan.HasValue && basvuru.OnaylananPuan > 0 && Math.Abs(basvuru.OnaylananPuan.Value - (basvuru.BeyanEdilenPuan ?? 0)) > 0.0001m),
                     Tarih = basvuru.OlusturulmaTarihi?.ToString("dd.MM.yyyy HH:mm") ?? "-",
                     Durum = gosterilecekDurum,
                     DurumId = basvuru.DurumId,
@@ -2054,7 +2102,9 @@ namespace ATOSIS.Pages
                         else if (isCommission && (selectedRolId == 3 || selectedRolId == 4))
                         {
                             gorunenDurum = kisiselOy?.Durum ?? "Beklemede";
-                            gorunenOnayPuan = kisiselOy?.OnayPuan;
+                            gorunenOnayPuan = f.OnayPuan
+                                ?? (sonGuncelOyPuanMap.TryGetValue(f.Id, out var ortakPuan) ? ortakPuan : null)
+                                ?? kisiselOy?.OnayPuan;
                             gorunenRevizeNotu = kisiselOy?.RevizeNotu;
                             gorunenRevizeCevabi = !string.IsNullOrWhiteSpace(kisiselOy?.RevizeCevabi)
                                 ? string.Join("\n", kisiselOy.RevizeCevabi.Replace("\r\n", "\n").Split('\n').Where(line => !line.TrimStart().StartsWith("[TASLAK]")))
