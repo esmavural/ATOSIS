@@ -884,6 +884,26 @@ function showApplicationSuccessModal() {
 
 
 
+// Puan Edit alanını açıp kapatan yardımcı fonksiyon
+function toggleScoreEdit() {
+    if (
+        window.isAtddik &&
+        !window.isAtddikTakvimAcik &&
+        !window.isItirazTakvimAcik
+    ) {
+        if (typeof Swal !== 'undefined') {
+            Swal.fire('İşlem yapılamaz', 'ATDDİK değerlendirme takvimi dışındasınız.', 'info');
+        }
+        return;
+    }
+
+    const group = document.getElementById('scoreEditInputGroup');
+    if (group.style.display === "none") {
+        group.style.display = "block";
+    } else {
+        group.style.display = "none";
+    }
+}
 function deleteFile(fileId, btnElement) {
     Swal.fire({
         title: 'Dosyayı Sil?',
@@ -1012,6 +1032,19 @@ function openReviewModal(id, options) {
                 }
             }
 
+            // ATDDİK PUAN REVİZE ALANINI DOLDUR 
+            const inputPuan = document.getElementById('mdlOnaylananPuan');
+            const birimPuanEtiketi = document.getElementById('mdlBirimPuan');
+
+            if (inputPuan) {
+                inputPuan.value = (data.onaylananPuan && data.onaylananPuan !== "0.00")
+                    ? data.onaylananPuan
+                    : data.beyanPuan;
+            }
+            if (birimPuanEtiketi) {
+                birimPuanEtiketi.textContent = data.beyanPuan;
+            }
+
             // Kilitleme ve Buton Mantığı
             var revizeBeklemeKilidi = options.incomingStatusId === 5;
             var modalProcessedMsg = document.getElementById('modalProcessedMsg');
@@ -1027,15 +1060,21 @@ function openReviewModal(id, options) {
                     modalProcessedMsg.innerHTML = "<i class='bi bi-lock-fill me-1'></i> Bu başvuru için zaten oy verdiniz. Tekrar değerlendirme yapamazsınız.";
                 }
                 if (modalActions) modalActions.style.display = 'none';
+                const sp = document.getElementById('atddikScoreEdit');
+                if (sp) sp.style.display = 'none';
             } else if (revizeBeklemeKilidi) {
                 modalEl.classList.add('readonly-mode');
                 if (modalActions) modalActions.style.display = 'none';
+                const sp = document.getElementById('atddikScoreEdit');
+                if (sp) sp.style.display = 'none';
             } else {
                 if (modalProcessedMsg) {
                     modalProcessedMsg.classList.add('d-none');
                     modalProcessedMsg.innerHTML = '';
                 }
                 document.getElementById('modalActions').style.display = 'flex';
+                const sp = document.getElementById('atddikScoreEdit');
+                if (sp && window.isAtddik) sp.style.display = '';
             }
 
             // Sekreterya Kısıtlaması
@@ -1046,6 +1085,8 @@ function openReviewModal(id, options) {
                     modalProcessedMsg.innerHTML = "<i class='bi bi-eye me-1'></i> Sekreterya: başvurular salt okunur görüntülenir.";
                 }
                 modalEl.classList.add('readonly-mode');
+                const sp = document.getElementById('atddikScoreEdit');
+                if (sp) sp.style.display = 'none';
             }
 
             // Takvim / birim durum kilidi (checkStatusAndOpenModal → options.externalLock), fetch tamamlandıktan sonra — footer'ı tekrar açmaz
@@ -1060,6 +1101,10 @@ function openReviewModal(id, options) {
                 if (modalProcessedMsg && extMsg) {
                     modalProcessedMsg.classList.remove('d-none');
                     modalProcessedMsg.innerHTML = takvimUyariHtml(extMsg);
+                }
+                if (options.externalLock === 'atddik-takvim') {
+                    const sp = document.getElementById('atddikScoreEdit');
+                    if (sp) sp.style.display = 'none';
                 }
             }
 
@@ -1772,21 +1817,21 @@ function renderFiles(files, containerId, canDelete = false) {
 
         if (!window.isSecretariatReadOnly && containerId === 'komisyonFilesList' && !window.__fileReviseLocked) {
             reviseButton = `
-                <button type="button" class="btn btn-warning btn-sm shadow-sm fw-bold" onclick="toggleFileReviseArea(${f.id})">
+                <button type="button" class="btn btn-soft-revise btn-sm" onclick="toggleFileReviseArea(${f.id})">
                     <i class="bi bi-pencil-square me-1"></i> Revize İste
                 </button>`;
 
             reviseNoteArea = `
-                <div id="reviseArea_${f.id}" class="d-none mt-3 p-3 rounded" style="background-color: #fff3cd; border: 1px solid #ffeeba; width: 100%; clear: both;">
+                <div id="reviseArea_${f.id}" class="d-none mt-3 p-3 rounded-3" style="background-color: #fffdf5; border: 1px solid #fde68a; width: 100%; clear: both;">
                     <div class="mb-2 d-flex align-items-center">
-                        <i class="bi bi-exclamation-triangle-fill me-2 text-warning"></i>
-                        <span class="fw-bold text-dark small">Bu Belge İçin Revize Notu:</span>
+                        <i class="bi bi-exclamation-triangle me-2" style="color: #b45309;"></i>
+                        <span class="fw-semibold small" style="color: #92400e;">Bu Belge İçin Revize Notu:</span>
                     </div>
-                    <textarea class="form-control form-control-sm mb-2 border-warning" id="fileNote_${f.id}" rows="3"
-                              style="resize: none; width: 100%;"
+                    <textarea class="form-control form-control-sm mb-2" id="fileNote_${f.id}" rows="3"
+                              style="resize: none; width: 100%; border-color: #fde68a;"
                               placeholder="Kullanıcıya iletilecek eksiklik notunu yazın...">${f.revizeNotu || ''}</textarea>
                     <div class="d-flex justify-content-end">
-                        <button type="button" class="btn btn-dark btn-sm px-4" onclick="saveFileNote(${f.id})">
+                        <button type="button" class="btn btn-soft-primary btn-sm px-4" onclick="saveFileNote(${f.id})">
                             <i class="bi bi-save me-2"></i> Notu Kaydet
                         </button>
                     </div>
@@ -1802,11 +1847,11 @@ function renderFiles(files, containerId, canDelete = false) {
                     </span>
                 </div>
                 <div style="display: flex; gap: 8px; flex-shrink: 0; margin-left: auto;">
-                    <a href="${f.dosyaYolu}" target="_blank" class="btn btn-primary btn-sm px-3 shadow-sm d-flex align-items-center">
+                    <a href="${f.dosyaYolu}" target="_blank" class="btn btn-soft-primary btn-sm px-3 d-flex align-items-center">
                         <i class="bi bi-eye me-2"></i> Görüntüle
                     </a>
                     ${reviseButton}
-                    ${canDelete ? `<button type="button" class="btn btn-outline-danger btn-sm" onclick="deleteFile(${f.id}, this)"><i class="bi bi-trash"></i></button>` : ''}
+                    ${canDelete ? `<button type="button" class="btn btn-soft-reject btn-sm" onclick="deleteFile(${f.id}, this)"><i class="bi bi-trash"></i></button>` : ''}
                 </div>
             </div>
             ${reviseNoteArea}
@@ -2239,20 +2284,20 @@ function renderRevizeSohbetHtml(f) {
     const satirlar = mesajlar.map(m => {
         const isKomisyon = m.tip === 'komisyon';
         const rozet = isKomisyon
-            ? '<span class="badge bg-warning text-dark">Komisyon</span>'
+            ? '<span class="badge bg-warning">Komisyon</span>'
             : (m.taslak
                 ? '<span class="badge bg-primary">Başvuran</span> <span class="badge bg-secondary">Taslak - Gönderilmedi</span>'
                 : '<span class="badge bg-primary">Başvuran</span>');
-        const bg = isKomisyon ? '#fffbeb' : (m.taslak ? '#f8f9fa' : '#eef6ff');
-        const border = isKomisyon ? '4px solid #ffc107' : (m.taslak ? '4px dashed #0d6efd' : '4px solid #0d6efd');
+        const bg = isKomisyon ? '#fffdf5' : (m.taslak ? '#f8fafc' : '#f4f8ff');
+        const border = isKomisyon ? '3px solid #f59e0b' : (m.taslak ? '3px dashed #94a3b8' : '3px solid #3b82f6');
         return `
-            <div class="p-2 rounded mb-1" style="background:${bg}; border-left:${border};">
+            <div class="p-2 rounded-3 mb-2" style="background:${bg}; border:1px solid #e5eaf2; border-left:${border};">
                 <div class="d-flex align-items-center flex-wrap gap-2 mb-1" style="font-size:11.5px;">
                     ${rozet}
                     <strong>${escSiteHtml(m.kim)}</strong>
                     ${m.tarih ? `<span class="text-muted ms-auto">${escSiteHtml(m.tarih)}</span>` : ''}
                 </div>
-                <div class="small" style="white-space: pre-line;">${escSiteHtml(m.mesaj)}</div>
+                <div class="small" style="white-space: pre-line; color:#334155;">${escSiteHtml(m.mesaj)}</div>
             </div>`;
     }).join('');
 
@@ -2320,13 +2365,13 @@ function renderKomisyonFaaliyetVeDosyalar(data) {
                     <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown">
                         İşlemler
                     </button>
-                    <ul class="dropdown-menu dropdown-menu-end">
-                        ${f.dosyaYolu ? `<li><a class="dropdown-item" href="${f.dosyaYolu}" target="_blank"><i class="bi bi-eye text-primary me-1"></i> Kanıt Dosyasını Gör</a></li>` : ''}
-                        <li><a class="dropdown-item text-success" href="javascript:void(0)" onclick="evaluateFaaliyet(${f.id}, 'Onayla', false)"><i class="bi bi-check-circle me-1"></i> Onayla</a></li>
-                        <li><a class="dropdown-item text-primary" href="javascript:void(0)" onclick="evaluateFaaliyet(${f.id}, 'Onayla', true, ${Number(f.onayPuan ?? f.beyanPuan)})"><i class="bi bi-pencil-square me-1"></i> Puan Düzenle &amp; Onayla</a></li>
-                        <li><a class="dropdown-item text-warning" href="javascript:void(0)" onclick="evaluateFaaliyet(${f.id}, 'Revize', false)"><i class="bi bi-arrow-repeat me-1"></i> Revize İste (Not Yaz)</a></li>
+                    <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0 rounded-3">
+                        ${f.dosyaYolu ? `<li><a class="dropdown-item" href="${f.dosyaYolu}" target="_blank"><i class="bi bi-eye me-2" style="color:#1d4ed8;"></i> Kanıt Dosyasını Gör</a></li>` : ''}
+                        <li><a class="dropdown-item" style="color:#047857;" href="javascript:void(0)" onclick="evaluateFaaliyet(${f.id}, 'Onayla', false)"><i class="bi bi-check-circle me-2"></i> Onayla</a></li>
+                        <li><a class="dropdown-item" style="color:#1a365d;" href="javascript:void(0)" onclick="evaluateFaaliyet(${f.id}, 'Onayla', true, ${Number(f.onayPuan ?? f.beyanPuan)})"><i class="bi bi-pencil-square me-2"></i> Puan Düzenle &amp; Onayla</a></li>
+                        <li><a class="dropdown-item" style="color:#b45309;" href="javascript:void(0)" onclick="evaluateFaaliyet(${f.id}, 'Revize', false)"><i class="bi bi-arrow-repeat me-2"></i> Revize İste (Not Yaz)</a></li>
                         <li><hr class="dropdown-divider"></li>
-                        <li><a class="dropdown-item text-danger" href="javascript:void(0)" onclick="evaluateFaaliyet(${f.id}, 'Reddet', false)"><i class="bi bi-x-circle me-1"></i> Reddet</a></li>
+                        <li><a class="dropdown-item" style="color:#b91c1c;" href="javascript:void(0)" onclick="evaluateFaaliyet(${f.id}, 'Reddet', false)"><i class="bi bi-x-circle me-2"></i> Reddet</a></li>
                     </ul>
                 </div>`;
 
@@ -2432,6 +2477,8 @@ async function evaluateFaaliyet(faaliyetId, karar, puanSor, mevcutPuan) {
     if (result.yeniToplamOnayPuan) {
         const mdlScore = document.getElementById('mdlScore');
         if (mdlScore) mdlScore.textContent = result.yeniToplamOnayPuan;
+        const mdlOnayInput = document.getElementById('mdlOnaylananPuan');
+        if (mdlOnayInput) mdlOnayInput.value = result.yeniToplamOnayPuan;
     }
 
     const basvuruId = document.getElementById('reviseId')?.value;
