@@ -3576,49 +3576,7 @@ namespace ATOSIS.Pages
             if (!result.Success) return BadRequest(result);
             return new JsonResult(result);
         }
-        public async Task<IActionResult> OnPostUpdateAtddikReviewAsync(int basvuruId, string onayPuan, string? genelNot = null)
-        {
-            genelNot = (genelNot ?? "").Trim();
-            var userId = HttpContext.Session.GetInt32("UserId");
-            if (CurrentUserIsSekreterya() && !CurrentUserIsAdmin())
-                return new JsonResult(new { success = false, message = "Yetkisiz işlem." });
-
-            var selectedRolId = HttpContext.Session.GetInt32("SelectedRolId") ?? 0;
-            if (selectedRolId != 4)
-                return new JsonResult(new { success = false, message = "Bu işlem yalnızca ATDDİK üyelerine açıktır." });
-
-            await LoadSurecTakvimiAsync();
-            if (!IsAtddikIncelemeAcik && !IsItirazDegerlendirmeAcik)
-                return new JsonResult(new { success = false, message = "ATDDİK değerlendirme takvimi dışında puan güncellenemez." });
-
-            var basvuru = await _context.Basvurular.FindAsync(basvuruId);
-            if (basvuru == null) return new JsonResult(new { success = false, message = "Başvuru bulunamadı." });
-
-            if (!TryParseDecimalFlexible(onayPuan, out var onayPuanParsed))
-                return new JsonResult(new { success = false, message = "Puan formatı geçersiz." });
-
-            basvuru.OnaylananPuan = onayPuanParsed;
-            basvuru.OlusturulmaTarihi = DateTime.Now;
-
-            // ✅ DÜZELTME 1: logMesaj değişkeni artık kullanılıyor
-            string logMesaj = string.IsNullOrEmpty(genelNot)
-                ? $"ATDDİK tarafından nihai puan {onayPuanParsed.ToString("F2", CultureInfo.InvariantCulture)} olarak güncellendi."
-                : $"(ATDDİK) {genelNot} - Yeni Puan: {onayPuanParsed.ToString("F2", CultureInfo.InvariantCulture)}";
-
-            var not = new BasvuruDegerlendirmeNotu
-            {
-                BasvuruId = basvuruId,
-                Aciklama = logMesaj, // ✅ DÜZELTME 2: logMesaj kullanıldı
-                IslemTarihi = DateTime.Now,
-                DurumId = basvuru.DurumId
-            };
-
-            _context.BasvuruDegerlendirmeNotlari.Add(not);
-
-            await _context.SaveChangesAsync();
-            await _logService.LogYazAsync(userId, "ATDDIK_PUAN_REVIZE", logMesaj, "Basvurular", basvuruId); // ✅ DÜZELTME 3: logMesaj kullanıldı
-            return new JsonResult(new { success = true });
-        }
+        
         public class InputModel { public int FaaliyetId { get; set; } public int IndeksId { get; set; } public int? QSinifiId { get; set; } public int Id { get; set; } public int YazarSayisi { get; set; } = 1; public int YazarSirasi { get; set; } = 1; }
         public class RolDto { public int RolId { get; set; } public string RolAdi { get; set; } }
         public class SwitchRoleRequest { public int RolId { get; set; } }

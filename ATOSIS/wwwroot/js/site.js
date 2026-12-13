@@ -884,26 +884,6 @@ function showApplicationSuccessModal() {
 
 
 
-// Puan Edit alanını açıp kapatan yardımcı fonksiyon
-function toggleScoreEdit() {
-    if (
-        window.isAtddik &&
-        !window.isAtddikTakvimAcik &&
-        !window.isItirazTakvimAcik
-    ) {
-        if (typeof Swal !== 'undefined') {
-            Swal.fire('İşlem yapılamaz', 'ATDDİK değerlendirme takvimi dışındasınız.', 'info');
-        }
-        return;
-    }
-
-    const group = document.getElementById('scoreEditInputGroup');
-    if (group.style.display === "none") {
-        group.style.display = "block";
-    } else {
-        group.style.display = "none";
-    }
-}
 function deleteFile(fileId, btnElement) {
     Swal.fire({
         title: 'Dosyayı Sil?',
@@ -1032,19 +1012,6 @@ function openReviewModal(id, options) {
                 }
             }
 
-            // ATDDİK PUAN REVİZE ALANINI DOLDUR 
-            const inputPuan = document.getElementById('mdlOnaylananPuan');
-            const birimPuanEtiketi = document.getElementById('mdlBirimPuan');
-
-            if (inputPuan) {
-                inputPuan.value = (data.onaylananPuan && data.onaylananPuan !== "0.00")
-                    ? data.onaylananPuan
-                    : data.beyanPuan;
-            }
-            if (birimPuanEtiketi) {
-                birimPuanEtiketi.textContent = data.beyanPuan;
-            }
-
             // Kilitleme ve Buton Mantığı
             var revizeBeklemeKilidi = options.incomingStatusId === 5;
             var modalProcessedMsg = document.getElementById('modalProcessedMsg');
@@ -1060,21 +1027,15 @@ function openReviewModal(id, options) {
                     modalProcessedMsg.innerHTML = "<i class='bi bi-lock-fill me-1'></i> Bu başvuru için zaten oy verdiniz. Tekrar değerlendirme yapamazsınız.";
                 }
                 if (modalActions) modalActions.style.display = 'none';
-                const sp = document.getElementById('atddikScoreEdit');
-                if (sp) sp.style.display = 'none';
             } else if (revizeBeklemeKilidi) {
                 modalEl.classList.add('readonly-mode');
                 if (modalActions) modalActions.style.display = 'none';
-                const sp = document.getElementById('atddikScoreEdit');
-                if (sp) sp.style.display = 'none';
             } else {
                 if (modalProcessedMsg) {
                     modalProcessedMsg.classList.add('d-none');
                     modalProcessedMsg.innerHTML = '';
                 }
                 document.getElementById('modalActions').style.display = 'flex';
-                const sp = document.getElementById('atddikScoreEdit');
-                if (sp && window.isAtddik) sp.style.display = '';
             }
 
             // Sekreterya Kısıtlaması
@@ -1085,8 +1046,6 @@ function openReviewModal(id, options) {
                     modalProcessedMsg.innerHTML = "<i class='bi bi-eye me-1'></i> Sekreterya: başvurular salt okunur görüntülenir.";
                 }
                 modalEl.classList.add('readonly-mode');
-                const sp = document.getElementById('atddikScoreEdit');
-                if (sp) sp.style.display = 'none';
             }
 
             // Takvim / birim durum kilidi (checkStatusAndOpenModal → options.externalLock), fetch tamamlandıktan sonra — footer'ı tekrar açmaz
@@ -1101,10 +1060,6 @@ function openReviewModal(id, options) {
                 if (modalProcessedMsg && extMsg) {
                     modalProcessedMsg.classList.remove('d-none');
                     modalProcessedMsg.innerHTML = takvimUyariHtml(extMsg);
-                }
-                if (options.externalLock === 'atddik-takvim') {
-                    const sp = document.getElementById('atddikScoreEdit');
-                    if (sp) sp.style.display = 'none';
                 }
             }
 
@@ -2477,8 +2432,6 @@ async function evaluateFaaliyet(faaliyetId, karar, puanSor, mevcutPuan) {
     if (result.yeniToplamOnayPuan) {
         const mdlScore = document.getElementById('mdlScore');
         if (mdlScore) mdlScore.textContent = result.yeniToplamOnayPuan;
-        const mdlOnayInput = document.getElementById('mdlOnaylananPuan');
-        if (mdlOnayInput) mdlOnayInput.value = result.yeniToplamOnayPuan;
     }
 
     const basvuruId = document.getElementById('reviseId')?.value;
