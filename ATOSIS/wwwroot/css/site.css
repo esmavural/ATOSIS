@@ -502,6 +502,7 @@ body {
     }
 
 /* Main Header - Tam geniþlikte, sidebar ile kesintisiz birleþen yapý */
+/* Main Header - Sidebar ile birlikte saða/sola kayan yapý */
 .main-header {
     position: sticky;
     top: 0;
@@ -514,9 +515,10 @@ body {
     align-items: center;
     justify-content: space-between;
     box-shadow: 0 2px 12px rgba(15, 23, 42, 0.08);
-    transition: all 0.25s ease;
+    transition: margin-left 0.3s ease, width 0.3s ease;
     margin: 0 !important;
-    width: 100%;
+    margin-left: 280px !important;
+    width: calc(100% - 280px);
     max-width: none;
     border-radius: 0;
 }
@@ -731,15 +733,15 @@ body.sidebar-closed .main-content {
 .sidebar {
     position: fixed;
     left: 0;
-    top: 76px;
+    top: 0;
     width: 280px;
-    height: calc(100vh - 76px);
+    height: 100vh;
     background: #ffffff;
     border-right: 1px solid var(--surface-border);
     box-shadow: 2px 0 16px rgba(15, 23, 42, 0.03);
     transition: left 0.3s ease;
     z-index: 1000;
-    padding: 18px 12px 24px 12px;
+    padding: 20px 12px 24px 12px;
     overflow-y: auto;
 }
 
@@ -1461,3 +1463,14 @@ tr.status-finalized {
             cursor: not-allowed;
             border-color: var(--surface-border);
         }
+html.index-page body > .container {
+    max-width: 100% !important;
+    width: 100% !important;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+    margin: 0 !important;
+}
+
+    html.index-page body > .container > main {
+        padding-bottom: 0 !important;
+    }
