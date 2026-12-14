@@ -1236,6 +1236,110 @@ namespace ATOSIS.Pages
             }
             return RedirectToPage();
         }
+        public async Task<IActionResult> OnPostChangeOwnPasswordAsync(string mevcutSifre, string yeniSifre, string yeniSifreTekrar)
+        {
+            var userId = HttpContext.Session.GetInt32("UserId");
+            if (!userId.HasValue) return RedirectToPage("/Login");
+
+            if (HttpContext.Session.GetInt32("OriginalUserId").HasValue)
+            {
+                TempData["HataMesaji"] = "Kullanıcı simülasyonu aktifken şifre değiştirilemez.";
+                return RedirectToPage();
+            }
+
+            mevcutSifre ??= "";
+            yeniSifre ??= "";
+            yeniSifreTekrar ??= "";
+
+            if (string.IsNullOrWhiteSpace(mevcutSifre) || yeniSifre.Length < 6 || yeniSifre.Length > 128)
+            {
+                TempData["HataMesaji"] = "Yeni şifreniz en az 6 karakter olmalıdır.";
+                return RedirectToPage();
+            }
+
+            if (yeniSifre != yeniSifreTekrar)
+            {
+                TempData["HataMesaji"] = "Yeni şifre ile tekrarı uyuşmuyor.";
+                return RedirectToPage();
+            }
+
+            if (mevcutSifre == yeniSifre)
+            {
+                TempData["HataMesaji"] = "Yeni şifreniz mevcut şifrenizle aynı olamaz.";
+                return RedirectToPage();
+            }
+
+            var user = await _context.Kullanicilar.FindAsync(userId.Value);
+            if (user == null)
+            {
+                TempData["HataMesaji"] = "Kullanıcı bulunamadı.";
+                return RedirectToPage();
+            }
+
+            bool mevcutDogru = false;
+            if (!string.IsNullOrEmpty(user.SifreHash))
+            {
+                if (user.SifreHash.StartsWith("$2"))
+                    mevcutDogru = BCrypt.Net.BCrypt.Verify(mevcutSifre, user.SifreHash);
+                else
+                    mevcutDogru = (user.SifreHash == mevcutSifre);
+            }
+
+            if (!mevcutDogru)
+            {
+                TempData["HataMesaji"] = "Mevcut şifreniz hatalı.";
+                return RedirectToPage();
+            }
+
+            user.SifreHash = BCrypt.Net.BCrypt.HashPassword(yeniSifre);
+            await _context.SaveChangesAsync();
+
+            await _logService.LogYazAsync(user.Id, "SIFRE_DEGISTIRME", "Kullanıcı kendi şifresini güncelledi.", "Kullanicilar", user.Id);
+            TempData["BasariMesaji"] = "Şifreniz başarıyla güncellendi.";
+            return RedirectToPage();
+        }
+
+        public async Task<IActionResult> OnPostAdminChangeUserPasswordAsync(int targetUserId, string yeniSifre, string yeniSifreTekrar)
+        {
+            var adminUserId = HttpContext.Session.GetInt32("UserId");
+            if (!CurrentUserIsSuperUser()) return Forbid();
+
+            yeniSifre ??= "";
+            yeniSifreTekrar ??= "";
+
+            if (yeniSifre.Length < 6 || yeniSifre.Length > 128)
+            {
+                TempData["HataMesaji"] = "Yeni şifre en az 6 karakter olmalıdır.";
+                return RedirectToPage();
+            }
+
+            if (yeniSifre != yeniSifreTekrar)
+            {
+                TempData["HataMesaji"] = "Yeni şifre ile tekrarı uyuşmuyor.";
+                return RedirectToPage();
+            }
+
+            var targetUser = await _context.Kullanicilar.FindAsync(targetUserId);
+            if (targetUser == null)
+            {
+                TempData["HataMesaji"] = "Hedef kullanıcı bulunamadı.";
+                return RedirectToPage();
+            }
+
+            targetUser.SifreHash = BCrypt.Net.BCrypt.HashPassword(yeniSifre);
+            await _context.SaveChangesAsync();
+
+            await _logService.LogYazAsync(
+                adminUserId,
+                "YONETICI_SIFRE_DEGISTIRME",
+                $"Yönetici, {targetUser.Email} (ID:{targetUser.Id}) kullanıcısının şifresini güncelledi.",
+                "Kullanicilar",
+                targetUser.Id);
+
+            var adSoyad = HtmlEncoder.Default.Encode((targetUser.Ad + " " + targetUser.Soyad).Trim());
+            TempData["BasariMesaji"] = $"{adSoyad} kullanıcısının şifresi başarıyla güncellendi.";
+            return RedirectToPage();
+        }
 
         private static string? NormalizeYardimciUrl(string? url)
         {

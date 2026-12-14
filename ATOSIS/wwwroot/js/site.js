@@ -2529,3 +2529,24 @@ async function writeRevizeCevabi(faaliyetId, hedefKullaniciId = null) {
     });
 }
 document.addEventListener('DOMContentLoaded', initializeSearchableSelects);
+function openAdminChangePasswordModal(btn) {
+    const userId = btn.getAttribute('data-user-id');
+    const userName = btn.getAttribute('data-user-name') || '';
+    const userEmail = btn.getAttribute('data-user-email') || '';
+
+    const idEl = document.getElementById('adminPwdTargetUserId');
+    const infoEl = document.getElementById('adminPwdTargetInfo');
+    const newEl = document.getElementById('adminPwdNew');
+    const confirmEl = document.getElementById('adminPwdConfirm');
+
+    if (idEl) idEl.value = userId || '';
+    if (infoEl) infoEl.textContent = userEmail ? `${userName} (${userEmail})` : userName;
+    if (newEl) newEl.value = '';
+    if (confirmEl) confirmEl.value = '';
+
+    const modalEl = document.getElementById('adminChangePasswordModal');
+    if (modalEl) {
+        const modal = bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl);
+        modal.show();
+    }
+}

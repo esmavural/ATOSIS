@@ -157,7 +157,14 @@
                     }
                 </div>
             </div>
-            <form method="post" asp-page-handler="Logout" style="margin: 0; margin-left: 15px;">
+            <button type="button"
+                    class="btn btn-sm btn-outline-light ms-2"
+                    data-bs-toggle="modal"
+                    data-bs-target="#changeOwnPasswordModal"
+                    title="Şifremi Değiştir">
+                <i class="bi bi-key me-1"></i> Şifre Değiştir
+            </button>
+            <form method="post" asp-page-handler="Logout" style="margin: 0; margin-left: 10px;">
                 <button type="submit" class="logout-btn">Çıkış</button>
             </form>
         </div>
@@ -1575,7 +1582,18 @@
                                     <th>Bölüm</th>
                                     <th>Roller</th>
                                     <th>Aktif</th>
-                                    <th class="text-center" style="width:120px;">Başvurular</th>
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th>Ad Soyad</th>
+                                            <th>E-posta</th>
+                                            <th>Unvan</th>
+                                            <th>Fakülte</th>
+                                            <th>Bölüm</th>
+                                            <th>Roller</th>
+                                            <th>Aktif</th>
+                                            <th class="text-center" style="width:190px;">İşlemler</th>  
+                                        </tr>
+                                    </thead>
                                 </tr>
                             </thead>
                             <tbody>
@@ -1590,9 +1608,22 @@
                                         <td class="small">@(string.IsNullOrEmpty(u.RollerMetni) ? "—" : u.RollerMetni)</td>
                                         <td>@(u.Aktif ? "Evet" : "Hayır")</td>
                                         <td class="text-center">
-                                            <button type="button" class="btn btn-sm btn-outline-primary" onclick="openSekreteryaUserHistory(@u.Id)">
-                                                <i class="bi bi-clock-history"></i> Geçmiş
-                                            </button>
+                                            <div class="d-inline-flex gap-1 justify-content-center">
+                                                <button type="button" class="btn btn-sm btn-outline-primary" onclick="openSekreteryaUserHistory(@u.Id)">
+                                                    <i class="bi bi-clock-history"></i> Geçmiş
+                                                </button>
+                                                @if (Model.IsSuperUser)
+                                                {
+                                                    <button type="button"
+                                                            class="btn btn-sm btn-outline-warning"
+                                                            data-user-id="@u.Id"
+                                                            data-user-name="@u.AdSoyad"
+                                                            data-user-email="@u.Email"
+                                                            onclick="openAdminChangePasswordModal(this)">
+                                                        <i class="bi bi-key"></i> Şifre
+                                                    </button>
+                                                }
+                                            </div>
                                         </td>
                                     </tr>
                                 }
@@ -3422,6 +3453,75 @@ function checkStatusAndOpenModal(id, statusId, hasIstisna = false) {
             </div>
         </div>
     </div>
+
+    <!-- KENDİ ŞİFREMİ DEĞİŞTİR MODALI -->
+    <div class="modal fade" id="changeOwnPasswordModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow-lg">
+                <div class="modal-header modal-header-custom">
+                    <h5 class="modal-title"><i class="bi bi-key-fill me-2"></i>Şifre Değiştir</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <form method="post" asp-page-handler="ChangeOwnPassword">
+                    @Html.AntiForgeryToken()
+                    <div class="modal-body p-4">
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold small">Mevcut Şifre</label>
+                            <input type="password" name="mevcutSifre" class="form-control" required autocomplete="current-password" />
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold small">Yeni Şifre (en az 6 karakter)</label>
+                            <input type="password" name="yeniSifre" class="form-control" minlength="6" maxlength="128" required autocomplete="new-password" />
+                        </div>
+                        <div class="mb-0">
+                            <label class="form-label fw-semibold small">Yeni Şifre (Tekrar)</label>
+                            <input type="password" name="yeniSifreTekrar" class="form-control" minlength="6" maxlength="128" required autocomplete="new-password" />
+                        </div>
+                    </div>
+                    <div class="modal-footer bg-light">
+                        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Vazgeç</button>
+                        <button type="submit" class="btn btn-primary btn-sm px-4">Şifremi Güncelle</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    @if (Model.IsSuperUser)
+    {
+        <!-- YÖNETİCİ KULLANICI ŞİFRESİ DEĞİŞTİRME MODALI -->
+        <div class="modal fade" id="adminChangePasswordModal" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content border-0 shadow-lg">
+                    <div class="modal-header bg-warning text-dark">
+                        <h5 class="modal-title fw-bold"><i class="bi bi-shield-lock-fill me-2"></i>Kullanıcı Şifresini Güncelle</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <form method="post" asp-page-handler="AdminChangeUserPassword">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="targetUserId" id="adminPwdTargetUserId" />
+                        <div class="modal-body p-4">
+                            <div class="alert alert-light border small mb-3">
+                                <strong>Kullanıcı:</strong> <span id="adminPwdTargetInfo">-</span>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label fw-semibold small">Yeni Şifre (en az 6 karakter)</label>
+                                <input type="password" name="yeniSifre" id="adminPwdNew" class="form-control" minlength="6" maxlength="128" required autocomplete="new-password" />
+                            </div>
+                            <div class="mb-0">
+                                <label class="form-label fw-semibold small">Yeni Şifre (Tekrar)</label>
+                                <input type="password" name="yeniSifreTekrar" id="adminPwdConfirm" class="form-control" minlength="6" maxlength="128" required autocomplete="new-password" />
+                            </div>
+                        </div>
+                        <div class="modal-footer bg-light">
+                            <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Vazgeç</button>
+                            <button type="submit" class="btn btn-warning btn-sm fw-bold px-4">Şifreyi Güncelle</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    }
 
 </body>
 </html>
