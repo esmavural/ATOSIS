@@ -161,7 +161,6 @@ namespace ATOSIS.Pages
         public bool ForceDashboardAfterLogin { get; set; }
         public bool IsAtddikRole { get; set; } = false;
         public bool IsSekreteryaRole { get; set; }
-        public bool IsAdminRole { get; set; }
         public bool IsYetkiliRole { get; set; }
         public bool IsOversightRole { get; set; }
 
@@ -373,11 +372,9 @@ namespace ATOSIS.Pages
             UserRole = HttpContext.Session.GetString("SelectedRolAdi") ?? "Rol Bilgisi Yok";
 
             IsSekreteryaRole = selectedRolId == 6 || UserRole.Contains("Sekreterya", StringComparison.OrdinalIgnoreCase);
-            IsAdminRole = selectedRolId == 5 || UserRole.Contains("Admin", StringComparison.OrdinalIgnoreCase);
             IsYetkiliRole = selectedRolId == 2 || UserRole.Contains("Yetkili", StringComparison.OrdinalIgnoreCase);
-
-            IsOversightRole = IsSekreteryaRole || IsAdminRole || IsYetkiliRole;
-            IsOversightRole = IsSekreteryaRole || IsAdminRole;
+            IsSuperUser = selectedRolId == 7 || UserRole.Contains("Süper", StringComparison.OrdinalIgnoreCase);
+            IsOversightRole = IsSekreteryaRole || IsSuperUser || IsYetkiliRole;
 
             IsSuperUser = selectedRolId == 7; // Veritabanında SuperUser rolünü 7 olarak varsayıyoruz
 
@@ -470,7 +467,7 @@ namespace ATOSIS.Pages
                 await LoadBireyselIstisnalarAsync();
             }
             await LoadSekreteryaFakulteKararPanosuAsync();
-            if (IsAdminRole)
+            if (IsSuperUser)
             {
                 await LoadAdminSekreteryaAtamaListesiAsync();
             }
@@ -504,12 +501,14 @@ namespace ATOSIS.Pages
             return rid == 6 || rad.Contains("Sekreterya", StringComparison.OrdinalIgnoreCase);
         }
 
-        private bool CurrentUserIsAdmin()
+        private bool CurrentUserIsSuperUser()
         {
             var rid = HttpContext.Session.GetInt32("SelectedRolId") ?? 0;
             var rad = HttpContext.Session.GetString("SelectedRolAdi") ?? "";
-            return rid == 5 || rad.Contains("Admin", StringComparison.OrdinalIgnoreCase);
+            return rid == 7 || rad.Contains("Süper", StringComparison.OrdinalIgnoreCase);
         }
+
+        private bool CurrentUserIsOversight() => CurrentUserIsSekreterya() || CurrentUserIsSuperUser() || CurrentUserIsYetkili();
 
         /// <summary>Sekreterya veya sistem yöneticisi — aynı idari panel yetkileri.</summary>
         private bool CurrentUserIsYetkili()
@@ -519,7 +518,7 @@ namespace ATOSIS.Pages
             return rid == 2 || rad.Contains("Yetkili", StringComparison.OrdinalIgnoreCase);
         }
 
-        private bool CurrentUserIsOversight() => CurrentUserIsSekreterya() || CurrentUserIsAdmin() || CurrentUserIsYetkili();
+        private bool CurrentUserIsSuperUser() => CurrentUserIsSekreterya() || CurrentUserIsSuperUser() || CurrentUserIsYetkili();
 
         private async Task LoadUserActiveExceptionsAsync(int userId)
         {
@@ -601,7 +600,7 @@ namespace ATOSIS.Pages
                 return RedirectToPage();
             }
 
-            string rolAdi = CurrentUserIsAdmin() ? "Admin" : CurrentUserIsSekreterya() ? "Sekreterya" : "Yetkili Kişi";
+            string rolAdi = CurrentUserIsSuperUser() ? "Admin" : CurrentUserIsSekreterya() ? "Sekreterya" : "Yetkili Kişi";
 
             _context.BireyselSureIstisnalari.Add(new BireyselSureIstisnasi
             {
@@ -654,7 +653,7 @@ namespace ATOSIS.Pages
             var currentUserName = HttpContext.Session.GetString("UserName") ?? "Bilinmeyen Üye";
             var selectedRolId = HttpContext.Session.GetInt32("SelectedRolId") ?? 0;
 
-            if (!userId.HasValue || (CurrentUserIsSekreterya() && !CurrentUserIsAdmin()))
+            if (!userId.HasValue || (CurrentUserIsSekreterya() && !CurrentUserIsSuperUser()))
                 return new JsonResult(new { success = false, message = "Yetkisiz." });
 
             if (note.Length < 10)
@@ -719,7 +718,7 @@ namespace ATOSIS.Pages
             var currentUserName = HttpContext.Session.GetString("UserName") ?? "Komisyon Üyesi";
             var selectedRolId = HttpContext.Session.GetInt32("SelectedRolId") ?? 0;
 
-            if (!userId.HasValue || (CurrentUserIsSekreterya() && !CurrentUserIsAdmin()))
+            if (!userId.HasValue || (CurrentUserIsSekreterya() && !CurrentUserIsSuperUser()))
                 return new JsonResult(new { success = false, message = "Yetkisiz işlem." });
 
             await LoadSurecTakvimiAsync();
@@ -1210,7 +1209,7 @@ namespace ATOSIS.Pages
         public async Task<IActionResult> OnPostAdminAssignSekreteryaRolAsync(int kullaniciId)
         {
             var userId = HttpContext.Session.GetInt32("UserId");
-            if (!CurrentUserIsAdmin()) return Forbid();
+            if (!CurrentUserIsSuperUser()) return Forbid();
             var userExists = await _context.Kullanicilar.AnyAsync(u => u.Id == kullaniciId);
             if (!userExists) return RedirectToPage();
             var exists = await _context.Kullanici_Roller.AnyAsync(x => x.KullaniciId == kullaniciId && x.RolId == 6);
@@ -1226,7 +1225,7 @@ namespace ATOSIS.Pages
         public async Task<IActionResult> OnPostAdminRemoveSekreteryaRolAsync(int kullaniciId)
         {
             var userId = HttpContext.Session.GetInt32("UserId");
-            if (!CurrentUserIsAdmin()) return Forbid();
+            if (!CurrentUserIsSuperUser()) return Forbid();
             var rows = await _context.Kullanici_Roller.Where(x => x.KullaniciId == kullaniciId && x.RolId == 6).ToListAsync();
             if (rows.Count > 0)
             {
@@ -1512,7 +1511,6 @@ namespace ATOSIS.Pages
                 .ToListAsync();
             var teknikHesapIds = rolSatirlari
                 .GroupBy(x => x.KullaniciId)
-                .Where(g => g.All(x => x.RolId == 5 || x.RolId == 6 || x.RolId == 7))
                 .Select(g => g.Key)
                 .ToHashSet();
 
@@ -2163,7 +2161,7 @@ namespace ATOSIS.Pages
 
                 bool isCommission = userRole.Contains("Komisyon", StringComparison.OrdinalIgnoreCase) ||
                                     userRole.Contains("Birim", StringComparison.OrdinalIgnoreCase) ||
-                                    userRole.Contains("Admin", StringComparison.OrdinalIgnoreCase) ||
+                                    (selectedRolId == 7 || userRole.Contains("Süper", StringComparison.OrdinalIgnoreCase)) ||
                                     userRole.Contains("Sekreterya", StringComparison.OrdinalIgnoreCase);
                 await LoadSurecTakvimiAsync();
 
@@ -2190,7 +2188,7 @@ namespace ATOSIS.Pages
                 KomisyonUye? aktifKomisyonUyeligi = null;
                 if (isCommission && userId.HasValue
                     && !userRole.Contains("Sekreterya", StringComparison.OrdinalIgnoreCase)
-                    && !userRole.Contains("Admin", StringComparison.OrdinalIgnoreCase))
+                    && selectedRolId != 7 && !userRole.Contains("Süper", StringComparison.OrdinalIgnoreCase))
                 {
                     aktifKomisyonUyeligi = await ResolveActiveKomisyonUyeligiAsync(userId.Value, selectedRolId == 4);
                     if (aktifKomisyonUyeligi != null)
@@ -2489,10 +2487,9 @@ namespace ATOSIS.Pages
 
             IsAtddikRole = (selectedRolId == 4);
             IsSekreteryaRole = (selectedRolId == 6 || selectedRolAdi.Contains("Sekreterya", StringComparison.OrdinalIgnoreCase));
-            IsAdminRole = (selectedRolId == 5 || selectedRolAdi.Contains("Admin", StringComparison.OrdinalIgnoreCase));
             IsYetkiliRole = (selectedRolId == 2 || selectedRolAdi.Contains("Yetkili", StringComparison.OrdinalIgnoreCase));
-            IsOversightRole = IsSekreteryaRole || IsAdminRole || IsYetkiliRole;
-            IsOversightRole = IsSekreteryaRole || IsAdminRole;
+            IsSuperUser = (selectedRolId == 7 || selectedRolAdi.Contains("Süper", StringComparison.OrdinalIgnoreCase));
+            IsOversightRole = IsSekreteryaRole || IsSuperUser || IsYetkiliRole;
             IsKomisyonRole = selectedRolAdi.Contains("Komisyon") || selectedRolAdi.Contains("Birim") || selectedRolAdi.Contains("Yönetici") || IsOversightRole;
 
             var currentUser = await _context.Kullanicilar.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId);
@@ -3896,7 +3893,7 @@ namespace ATOSIS.Pages
         {
             genelNot = (genelNot ?? "").Trim();
             var userId = HttpContext.Session.GetInt32("UserId");
-            if (CurrentUserIsSekreterya() && !CurrentUserIsAdmin())
+            if (CurrentUserIsSekreterya() && !CurrentUserIsSuperUser())
                 return new JsonResult(new { success = false, message = "Yetkisiz işlem." });
 
             var selectedRolId = HttpContext.Session.GetInt32("SelectedRolId") ?? 0;

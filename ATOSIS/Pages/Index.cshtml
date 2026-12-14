@@ -5,7 +5,7 @@
     var isKomisyon = Model.IsKomisyonRole.ToString().ToLower();
     var isKomisyonBaskani = Model.IsKomisyonBaskani.ToString().ToLower();
     var isOversightRole = Model.IsOversightRole.ToString().ToLower();
-    var isAdminRole = Model.IsAdminRole.ToString().ToLower();
+    var isSuperUser = Model.IsSuperUser.ToString().ToLower();
     var hasError = !string.IsNullOrEmpty(Model.HataMesaji) ? "true" : "false";
     var colClass = "col-xl-4 col-md-6 mb-4";
     var basvuruBasarili = Model.BasvuruBasarili.ToString().ToLower();
@@ -189,53 +189,43 @@
             }
         </div>
         <ul class="sidebar-menu">
+            <li><a onclick="showView('dashboard')" id="link-dashboard" class="active">Genel Bakış</a></li>
+
+            @if (Model.IsSuperUser || Model.IsSekreteryaRole || Model.IsYetkiliRole || Model.IsKomisyonRole || Model.IsAtddikRole)
+            {
+                <li><a onclick="showAndFilter('incoming-apps', null, 'incomingAppsTable')" id="link-incoming-apps">Gelen Başvurular</a></li>
+                @if (Model.IsOversightRole)
+                {
+                    <li><a onclick="showView('secretariat-commission-decisions')" id="link-secretariat-commission-decisions">Komisyon Kararları</a></li>
+                    <li><a onclick="showView('all-users')" id="link-all-users">Tüm Kullanıcılar</a></li>
+                    <li><a onclick="showView('secretariat-commissions')" id="link-secretariat-commissions">Komisyon Atamaları</a></li>
+                    <li><a onclick="showView('process-calendar')" id="link-process-calendar">Süreç Takvimi Yönetimi</a></li>
+                }
+                else
+                {
+                    <li><a onclick="showView('commission-decisions')" id="link-commission-decisions">Komisyon Kararları</a></li>
+                    @if (Model.BaskaninBirimKomisyonu != null)
+                    {
+                        <li><a onclick="showView('baskan-birim-uyeler')" id="link-baskan-birim-uyeler">Komisyon Üye Yönetimi</a></li>
+                    }
+                }
+            }
+            else
+            {
+                <li><a onclick="showView('new-application')" id="link-new-application">Yeni Başvuru</a></li>
+                <li><a onclick="showView('user-applications')" id="link-user-applications">Başvurularım</a></li>
+            }
+
+            <li><a onclick="showView('help')" id="link-help">Yardımcı Bilgiler / Formlar</a></li>
+
             @if (Model.IsSuperUser)
             {
-                @* SÜPER KULLANICI (DEVELOPER) ÖZEL MENÜSÜ *@
-
                 <li class="sidebar-divider" style="color: #6c757d; font-size: 10px; padding: 10px 20px; border-top: 1px solid #343a40; margin-top: 10px;">SİSTEM</li>
-
                 <li>
                     <a onclick="showView('system-dev')" id="link-system-dev" style="color: #b45309 !important; font-weight: bold;">
                         <i class="bi bi-cpu-fill me-2"></i> Sistem Logları / Debug
                     </a>
                 </li>
-
-                <li><a onclick="showView('help')" id="link-help"><i class="bi bi-info-circle me-2"></i>Yardımcı Bilgiler / Formlar</a></li>
-            }
-            else
-            {
-                @* DİĞER TÜM ROLLER (ADMİN, KOMİSYON, HOCA) BURADA *@
-                <li><a onclick="showView('dashboard')" id="link-dashboard" class="active">Genel Bakış</a></li>
-
-                @if (Model.IsAdminRole || Model.IsSekreteryaRole || Model.IsYetkiliRole || Model.IsKomisyonRole || Model.IsAtddikRole)
-                {
-                    <li><a onclick="showAndFilter('incoming-apps', null, 'incomingAppsTable')" id="link-incoming-apps">Gelen Başvurular</a></li>
-
-                    @if (Model.IsOversightRole)
-                    {
-                        <li><a onclick="showView('secretariat-commission-decisions')" id="link-secretariat-commission-decisions">Komisyon Kararları</a></li>
-                        <li><a onclick="showView('all-users')" id="link-all-users">Tüm Kullanıcılar</a></li>
-                        <li><a onclick="showView('secretariat-commissions')" id="link-secretariat-commissions">Komisyon Atamaları</a></li>
-                        <li><a onclick="showView('process-calendar')" id="link-process-calendar">Süreç Takvimi Yönetimi</a></li>
-             
-                    }
-                    else
-                    {
-                        <li><a onclick="showView('commission-decisions')" id="link-commission-decisions">Komisyon Kararları</a></li>
-                        @if (Model.BaskaninBirimKomisyonu != null)
-                        {
-                            <li><a onclick="showView('baskan-birim-uyeler')" id="link-baskan-birim-uyeler">Komisyon Üye Yönetimi</a></li>
-                        }
-                    }
-                }
-                else
-                {
-                    <li><a onclick="showView('new-application')" id="link-new-application">Yeni Başvuru</a></li>
-                    <li><a onclick="showView('user-applications')" id="link-user-applications">Başvurularım</a></li>
-                }
-
-                <li><a onclick="showView('help')" id="link-help">Yardımcı Bilgiler / Formlar</a></li>
             }
         </ul>
     </div>
@@ -245,7 +235,7 @@
         <!-- 1. DASHBOARD VIEW -->
         <div id="view-dashboard" class="view-section active">
             <div class="content-header text-center">
-                @if (Model.IsAdminRole)
+                @if (Model.IsSuperUser)
                 {
                     <h2>Yönetici Paneli</h2>
                 }
@@ -1292,9 +1282,9 @@
             <div id="view-all-users" class="view-section">
                 <div class="content-header">
                     <h2>Tüm Kullanıcılar</h2>
-                    <p>Sistemdeki kullanıcıların iletişim, birim ve rol bilgileri.@(Model.IsAdminRole ? " Sekreterya rolünü aşağıdaki panelden yönetirsiniz." : "")</p>
+                    <p>Sistemdeki kullanıcıların iletişim, birim ve rol bilgileri.@(Model.IsSuperUser ? " Sekreterya rolünü aşağıdaki panelden yönetirsiniz." : "")</p>
                 </div>
-                @if (Model.IsAdminRole)
+                @if (Model.IsSuperUser)
                 {
                     var atanmisSekreteryalar = Model.SekreteryaKullaniciListesi.Where(x => x.SekreteryaRoluVar).OrderBy(x => x.AdSoyad).ToList();
                     <div class="card border-primary-subtle shadow-sm mb-4">
@@ -2705,13 +2695,13 @@
     isAtddik: ("@(Model.IsAtddikRole.ToString().ToLower())" === "true"),
     isSecretariatReadOnly: ("@isOversightRole" === "true"),
     isSekreteryaRole: ("@isOversightRole" === "true"),
-    isAdminRole: ("@isAdminRole" === "true"),
+    isSuperUser: ("@isSuperUser" === "true"),
     selectedRolId: @(ViewData["SeciliRolId"] ?? 0),
     forceDashboard: ("@forceDashboard" === "true"),
     isBirimEvrakTeslimAcik: ("@Model.IsBirimEvrakTeslimAcik.ToString().ToLower()" === "true"),
     isBirimIncelemeAcik: ("@Model.IsBirimIncelemeAcik.ToString().ToLower()" === "true"),
     isBasvuruAcik: ("@Model.CanUserBasvuru.ToString().ToLower()" === "true"),
-        isDosyaYuklemeAcik: ("@Model.CanUserDosyaYukle.ToString().ToLower()" === "true"),
+    isDosyaYuklemeAcik: ("@Model.CanUserDosyaYukle.ToString().ToLower()" === "true"),
     isAtddikTakvimAcik: ("@Model.IsAtddikIncelemeAcik.ToString().ToLower()" === "true"),
     isItirazTakvimAcik: ("@Model.IsItirazDegerlendirmeAcik.ToString().ToLower()" === "true"),
     notificationsUrl: '?handler=Notifications',

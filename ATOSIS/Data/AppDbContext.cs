@@ -261,9 +261,8 @@ namespace ATOSIS.Data
                 new Rol { Id = 2, RolAdi = "Yetkili Kullanıcı" },
                 new Rol { Id = 3, RolAdi = "Birim Komisyon Üyesi" },
                 new Rol { Id = 4, RolAdi = "Akademik Teşvik Düzenleme, Denetleme ve İtiraz Komisyonu" },
-                new Rol { Id = 5, RolAdi = "Admin" },
-                new Rol { Id = 6, RolAdi = "Sekreterya" },
-                new Rol { Id = 7, RolAdi = "Süper Kullanıcı" }
+                new Rol { Id = 5, RolAdi = "Sekreterya" },
+                new Rol { Id = 6, RolAdi = "Süper Kullanıcı" }
             );
 
             // 8. DURUM KODLARI

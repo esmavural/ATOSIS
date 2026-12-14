@@ -454,7 +454,7 @@ function initializeIndexPage(config) {
         isKomisyonBaskani,
         isSecretariatReadOnly,
         isSekreteryaRole,
-        isAdminRole = false,
+        isSuperUser = false,
         forceDashboard = false,
         isBirimIncelemeAcik,
         isBirimEvrakTeslimAcik,
@@ -482,7 +482,7 @@ function initializeIndexPage(config) {
     window.isAtddik = !!isAtddik;
     window.isSecretariatReadOnly = !!isSecretariatReadOnly;
     window.isSekreteryaRole = !!isSekreteryaRole;
-    window.isAdminRole = !!isAdminRole;
+    window.isSuperUser = !!isSuperUser;
     window.isBirimIncelemeAcik = !!isBirimIncelemeAcik;
     window.isBirimEvrakTeslimAcik = !!isBirimEvrakTeslimAcik;
     window.isAtddikTakvimAcik = !!isAtddikTakvimAcik;
@@ -497,11 +497,11 @@ function initializeIndexPage(config) {
     const saved = localStorage.getItem('atosis_last_view');
 
     const komisyonViewsSekreterya = ['dashboard', 'incoming-apps', 'secretariat-commission-decisions', 'help', 'all-users', 'secretariat-commissions', 'process-calendar'];
-    const komisyonViewsAdmin = [...komisyonViewsSekreterya];
+    const komisyonViewsSuperUser = [...komisyonViewsSekreterya, 'system-dev'];
     const komisyonViewsFull = ['dashboard', 'incoming-apps', 'commission-decisions', 'help', 'all-users', 'secretariat-commissions', 'secretariat-commission-decisions', 'process-calendar', 'baskan-birim-uyeler'];
     const standartViews = ['dashboard', 'new-application', 'user-applications', 'help'];
 
-    const allowedViews = isAdminRole ? komisyonViewsAdmin
+    const allowedViews = isSuperUser ? komisyonViewsSuperUser
         : isSekreteryaRole ? komisyonViewsSekreterya
             : (isKomisyon || isAtddik) ? komisyonViewsFull
                 : standartViews;
@@ -515,7 +515,7 @@ function initializeIndexPage(config) {
         initialView = saved;
     }
 
-    if (!isKomisyon && !isAtddik && !isSekreteryaRole && !isAdminRole) {
+    if (!isKomisyon && !isAtddik && !isSekreteryaRole && !isSuperUser) {
         if (hasError) initialView = 'new-application';
         else if (applicationSuccess) {
             initialView = 'user-applications';
@@ -2010,8 +2010,7 @@ window.handleNotificationItemClick = async function (id, view, basvuruId) {
     if (dropdown) dropdown.classList.add('d-none');
 
     if (basvuruId) {
-        // Eğer kullanıcı yönetim rollerinden birindeyse 'incoming-apps'e yönlendir
-        const isActuallyManager = window.isAdminRole || window.isSekreteryaRole ||
+        const isActuallyManager = window.isSuperUser || window.isSekreteryaRole ||
             window.isAtddik || window.isKomisyon ||
             (document.getElementById('link-system-dev') !== null);
 
