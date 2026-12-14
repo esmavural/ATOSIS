@@ -39,7 +39,11 @@ namespace ATOSIS.Models
         public Fakultesi? Fakultesi { get; set; }
 
         public int? BolumId { get; set; }
-        
+        [MaxLength(20)]
+        public string? Cinsiyet { get; set; }
+
+        public DateTime? DogumTarihi { get; set; }
+
         [ForeignKey("BolumId")]
         public Bolum? Bolum { get; set; }
 

@@ -22,7 +22,7 @@ builder.Services.AddScoped<ILogService, LogService>();
 
 builder.Services.AddRazorPages(options =>
 {
-    options.Conventions.AddPageRoute("/Login", "");
+    options.Conventions.AddPageRoute("/Portal", "");
 });
 
 builder.Services.AddDbContext<AppDbContext>(options =>
@@ -70,6 +70,9 @@ using (var scope = app.Services.CreateScope())
     ATOSIS.Data.DbMigration202608BasvuruFaaliyet.Apply(db);
     ATOSIS.Data.DbMigration202609RevizeGizlilik.Apply(db);
     DbMigration202610FaaliyetKisiselOy.Apply(db);
+    DbMigration202611Demografi.Apply(db);
+    DbMigration202612PortalIletisim.Apply(db);
+    ATOSIS.Data.DbMigration202613YardimciFormlar.Apply(db);
 }
 
 if (!app.Environment.IsDevelopment())

@@ -1,0 +1,1101 @@
+﻿@page "/Portal"
+@model ATOSIS.Pages.PortalModel
+@using System.Text.Json
+@{
+    Layout = null;
+    ViewData["Title"] = "ATOSİS - Akademik Teşvik İstatistik ve Raporlama Portalı";
+
+    var fakLabels = JsonSerializer.Serialize(Model.FakulteRaporlari.Select(x => x.FakulteAdi));
+    var fakPersonel = JsonSerializer.Serialize(Model.FakulteRaporlari.Select(x => x.PersonelSayisi));
+    var fakBasvuru = JsonSerializer.Serialize(Model.FakulteRaporlari.Select(x => x.BasvuruSayisi));
+
+    var katLabels = JsonSerializer.Serialize(Model.KategoriRaporlari.Select(x => x.KategoriAdi));
+    var katAdet = JsonSerializer.Serialize(Model.KategoriRaporlari.Select(x => x.Adet));
+
+    var unvanLabels = JsonSerializer.Serialize(Model.UnvanRaporlari.Select(x => x.UnvanAdi));
+    var unvanBasvuru = JsonSerializer.Serialize(Model.UnvanRaporlari.Select(x => x.BasvuruSayisi));
+    var unvanOrtPuan = JsonSerializer.Serialize(Model.UnvanRaporlari.Select(x => x.OrtalamaPuan));
+
+    var trendLabels = JsonSerializer.Serialize(Model.DonemTrendleri.Select(x => x.DonemAdi));
+    var trendBasvuru = JsonSerializer.Serialize(Model.DonemTrendleri.Select(x => x.BasvuruSayisi));
+    var trendOrtPuan = JsonSerializer.Serialize(Model.DonemTrendleri.Select(x => x.OrtalamaPuan));
+
+    var puanLabels = JsonSerializer.Serialize(Model.PuanDilimleri.Select(x => x.DilimAdi));
+    var puanAdet = JsonSerializer.Serialize(Model.PuanDilimleri.Select(x => x.Adet));
+
+    var cinsiyetLabels = JsonSerializer.Serialize(Model.CinsiyetRaporlari.Select(x => x.Cinsiyet));
+    var cinsiyetPersonel = JsonSerializer.Serialize(Model.CinsiyetRaporlari.Select(x => x.PersonelSayisi));
+
+    var yasLabels = JsonSerializer.Serialize(Model.YasGrubuRaporlari.Select(x => x.GrupAdi));
+    var yasPersonel = JsonSerializer.Serialize(Model.YasGrubuRaporlari.Select(x => x.PersonelSayisi));
+    var yasBasvuran = JsonSerializer.Serialize(Model.YasGrubuRaporlari.Select(x => x.BasvuranSayisi));
+}
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"]</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css" />
+    <style>
+        :root {
+            --atos-navy: #1a365d;
+            --atos-navy-light: #274c82;
+            --atos-bg: #f4f7fb;
+            --atos-border: #e5eaf2;
+            --atos-text: #1e293b;
+            --atos-muted: #64748b;
+        }
+
+        body {
+            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background-color: var(--atos-bg);
+            color: var(--atos-text);
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .portal-navbar {
+            background: linear-gradient(135deg, var(--atos-navy) 0%, var(--atos-navy-light) 100%);
+            color: #ffffff;
+            position: sticky;
+            top: 0;
+            z-index: 1030;
+            box-shadow: 0 4px 20px rgba(15, 23, 42, 0.14);
+        }
+
+        .portal-brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            color: #ffffff;
+            text-decoration: none;
+        }
+
+            .portal-brand img {
+                width: 46px;
+                height: 46px;
+                object-fit: contain;
+            }
+
+        .portal-brand-title {
+            font-size: 15.5px;
+            font-weight: 700;
+            letter-spacing: 0.02em;
+            line-height: 1.2;
+        }
+
+        .portal-brand-sub {
+            font-size: 12px;
+            opacity: 0.85;
+        }
+
+        .portal-nav-link {
+            color: rgba(255, 255, 255, 0.88);
+            text-decoration: none;
+            font-size: 13.5px;
+            font-weight: 600;
+            padding: 8px 12px;
+            border-radius: 8px;
+            transition: background 0.2s, color 0.2s;
+        }
+
+            .portal-nav-link:hover {
+                color: #ffffff;
+                background: rgba(255, 255, 255, 0.12);
+            }
+
+        .btn-portal-login {
+            background: #ffffff;
+            color: var(--atos-navy);
+            font-weight: 700;
+            font-size: 13.5px;
+            border: none;
+            padding: 9px 18px;
+            border-radius: 10px;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14);
+            transition: transform 0.15s ease, background 0.2s ease;
+        }
+
+            .btn-portal-login:hover {
+                background: #f1f5fb;
+                color: #132847;
+                transform: translateY(-1px);
+            }
+
+        .portal-hero {
+            background: linear-gradient(135deg, #152b4a 0%, #24477a 100%);
+            color: #ffffff;
+            padding: 32px 0 48px;
+        }
+
+            .portal-hero h1 {
+                font-size: 25px;
+                font-weight: 800;
+                margin-bottom: 8px;
+            }
+
+            .portal-hero p {
+                font-size: 14px;
+                color: rgba(255, 255, 255, 0.85);
+                margin-bottom: 0;
+            }
+
+        .period-filter-box {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            border-radius: 12px;
+            padding: 12px 14px;
+        }
+
+        .kpi-row {
+            margin-top: -28px;
+            position: relative;
+            z-index: 2;
+        }
+
+        .portal-card {
+            background: #ffffff;
+            border: 1px solid var(--atos-border);
+            border-radius: 14px;
+            box-shadow: 0 4px 18px rgba(15, 23, 42, 0.04);
+        }
+
+        .kpi-card {
+            padding: 20px 22px;
+            height: 100%;
+        }
+
+        .kpi-icon {
+            width: 46px;
+            height: 46px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 21px;
+            flex-shrink: 0;
+        }
+
+        .kpi-value {
+            font-size: 25px;
+            font-weight: 800;
+            color: var(--atos-navy);
+            line-height: 1.15;
+        }
+
+        .kpi-label {
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--atos-muted);
+        }
+
+        .kpi-sub {
+            font-size: 12px;
+            color: #475569;
+            margin-top: 8px;
+        }
+
+        .section-heading {
+            font-size: 16.5px;
+            font-weight: 700;
+            color: var(--atos-navy);
+            margin-bottom: 3px;
+        }
+
+        .section-sub {
+            font-size: 12.5px;
+            color: var(--atos-muted);
+            margin-bottom: 0;
+        }
+
+        .chart-box-lg {
+            position: relative;
+            height: 330px;
+            width: 100%;
+        }
+
+        .chart-box-md {
+            position: relative;
+            height: 280px;
+            width: 100%;
+        }
+
+        .chart-box-sm {
+            position: relative;
+            height: 240px;
+            width: 100%;
+        }
+
+        .timeline-step {
+            border: 1px solid var(--atos-border);
+            border-radius: 12px;
+            padding: 13px 15px;
+            background: #ffffff;
+            height: 100%;
+        }
+
+            .timeline-step.active-step {
+                border-color: #2563eb;
+                background: #f0f6ff;
+            }
+
+        .timeline-badge {
+            display: inline-block;
+            font-size: 11px;
+            font-weight: 700;
+            padding: 3px 9px;
+            border-radius: 6px;
+            margin-bottom: 6px;
+        }
+
+        .badge-aktif {
+            background: #dbeafe;
+            color: #1d4ed8;
+        }
+
+        .badge-tamam {
+            background: #dcfce7;
+            color: #15803d;
+        }
+
+        .badge-bekle {
+            background: #f1f5f9;
+            color: #475569;
+        }
+
+        .portal-table thead th {
+            background: #f8fafc;
+            color: #475569;
+            font-size: 12px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+            border-bottom: 1px solid var(--atos-border);
+            padding: 12px 14px;
+        }
+
+        .portal-table tbody td {
+            padding: 12px 14px;
+            font-size: 13.5px;
+            vertical-align: middle;
+            border-bottom: 1px solid #f1f5f9;
+        }
+
+        .portal-footer {
+            background: #ffffff;
+            border-top: 1px solid var(--atos-border);
+            padding: 20px 0;
+            margin-top: 40px;
+            font-size: 13px;
+            color: var(--atos-muted);
+        }
+
+        @@media (max-width: 991.98px) {
+            .portal-nav-links {
+                display: none !important;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <nav class="portal-navbar py-2">
+        <div class="container d-flex align-items-center justify-content-between gap-3">
+            <a href="/" class="portal-brand">
+                <img src="/img/logo.png" alt="Giresun Üniversitesi Logo" />
+                <div>
+                    <div class="portal-brand-title">GİRESUN ÜNİVERSİTESİ</div>
+                    <div class="portal-brand-sub">ATOSİS · Akademik Teşvik İstatistik Portalı</div>
+                </div>
+            </a>
+
+            <div class="d-flex align-items-center gap-1 portal-nav-links">
+                <a href="#genel-bakis" class="portal-nav-link">Genel Bakış</a>
+                <a href="#grafikler" class="portal-nav-link">Grafik Analiz</a>
+                <a href="#demografi" class="portal-nav-link">Dağılımlar</a>
+                <a href="#birim-raporlari" class="portal-nav-link">Birim Raporları</a>
+                <a href="#alt-bilgi-alani" class="portal-nav-link">Takvim &amp; Duyurular</a>
+            </div>
+
+            <div>
+                @if (Model.IsLoggedIn)
+                {
+                    <a href="/Index" class="btn-portal-login">
+                        <i class="bi bi-speedometer2"></i> Panelime Git
+                    </a>
+                }
+                else
+                {
+                    <a href="/Login" class="btn-portal-login">
+                        <i class="bi bi-box-arrow-in-right"></i> Sisteme Giriş Yap
+                    </a>
+                }
+            </div>
+        </div>
+    </nav>
+
+    <header class="portal-hero" id="genel-bakis">
+        <div class="container">
+            <div class="row align-items-center g-3">
+                <div class="col-lg-8">
+                    <span class="badge bg-light text-primary fw-semibold mb-2 px-2 py-1">
+                        <i class="bi bi-database-check me-1"></i> Canlı Veritabanı İstatistikleri
+                    </span>
+                    <h1>Akademik Teşvik Ödeneği Rapor ve İstatistik Portalı</h1>
+                    <p>
+                        Giresun Üniversitesi akademik birimlerinin teşvik başvuru katılımları, bilimsel faaliyet dağılımları ve süreç takvimi güncel verilerle sunulmaktadır.
+                    </p>
+                </div>
+                <div class="col-lg-4">
+                    <form method="get" class="period-filter-box">
+                        <label for="donemId" class="form-label text-white small fw-semibold mb-1">
+                            <i class="bi bi-calendar3 me-1"></i> Raporlama Dönemi Seçin
+                        </label>
+                        <select name="donemId" id="donemId" class="form-select form-select-sm" onchange="this.form.submit()">
+                            <option value="0" selected="@(Model.SelectedDonemId == 0)">Tüm Dönemler (Genel)</option>
+                            @foreach (var donem in Model.Donemler)
+                            {
+                                <option value="@donem.Id" selected="@(Model.SelectedDonemId == donem.Id)">
+                                    @donem.DonemAdi @(donem.AktifMi ? "(Aktif)" : "")
+                                </option>
+                            }
+                        </select>
+                        <div class="text-white-50 mt-1" style="font-size: 11.5px;">
+                            Kapsam: <strong class="text-white">@Model.SelectedDonemAdi</strong>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="container">
+        <!-- 4 EŞİT KPI KARTI -->
+        <section class="kpi-row mb-4">
+            <div class="row g-3">
+                <div class="col-xl-3 col-md-6">
+                    <div class="portal-card kpi-card">
+                        <div class="d-flex align-items-center gap-3">
+                            <div class="kpi-icon" style="background: #eff6ff; color: #1d4ed8;"><i class="bi bi-people-fill"></i></div>
+                            <div>
+                                <div class="kpi-value">@Model.AktifAkademikPersonel</div>
+                                <div class="kpi-label">Aktif Akademik Personel</div>
+                            </div>
+                        </div>
+                        <div class="kpi-sub">Başvuru yapılan birim: <strong>@Model.AktifBirimSayisi</strong> · Ort. Yaş: <strong>@(Model.OrtalamaYas > 0 ? Model.OrtalamaYas.ToString("0.0") : "-")</strong></div>
+                    </div>
+                </div>
+
+                <div class="col-xl-3 col-md-6">
+                    <div class="portal-card kpi-card">
+                        <div class="d-flex align-items-center gap-3">
+                            <div class="kpi-icon" style="background: #ecfdf5; color: #059669;"><i class="bi bi-file-earmark-check-fill"></i></div>
+                            <div>
+                                <div class="kpi-value">@Model.ToplamBasvuru</div>
+                                <div class="kpi-label">Toplam Başvuru</div>
+                            </div>
+                        </div>
+                        <div class="kpi-sub">Katılım oranı: <strong>%@Model.KatilimOrani.ToString("0.0")</strong> (@Model.TekilBasvuranSayisi akademisyen)</div>
+                    </div>
+                </div>
+
+                <div class="col-xl-3 col-md-6">
+                    <div class="portal-card kpi-card">
+                        <div class="d-flex align-items-center gap-3">
+                            <div class="kpi-icon" style="background: #fef3c7; color: #b45309;"><i class="bi bi-journal-richtext"></i></div>
+                            <div>
+                                <div class="kpi-value">@Model.ToplamFaaliyet</div>
+                                <div class="kpi-label">Beyan Edilen Faaliyet</div>
+                            </div>
+                        </div>
+                        <div class="kpi-sub">YÖKSİS kaynaklı: <strong>@Model.YoksisFaaliyetSayisi</strong> (%@Model.YoksisOrani.ToString("0.0"))</div>
+                    </div>
+                </div>
+
+                <div class="col-xl-3 col-md-6">
+                    <div class="portal-card kpi-card">
+                        <div class="d-flex align-items-center gap-3">
+                            <div class="kpi-icon" style="background: #f3e8ff; color: #7e22ce;"><i class="bi bi-award-fill"></i></div>
+                            <div>
+                                <div class="kpi-value">@Model.OrtalamaPuan.ToString("0.00")</div>
+                                <div class="kpi-label">Ortalama Teşvik Puanı</div>
+                            </div>
+                        </div>
+                        <div class="kpi-sub">Onaylanan: <strong>@Model.OnaylananBasvuru</strong> · Süreçte: <strong>@Model.IncelemeSurecindekiBasvuru</strong></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SATIR 1 (6 + 6): FAKÜLTE DAĞILIMI VE DÖNEM TRENDİ -->
+        <section id="grafikler" class="mb-3">
+            <div class="row g-3">
+                <div class="col-lg-6">
+                    <div class="portal-card p-4 h-100">
+                        <div class="mb-3">
+                            <h2 class="section-heading">Fakülte / Birim Bazlı Dağılım</h2>
+                            <p class="section-sub">Birimlerdeki aktif akademik personel ve başvuru sayıları</p>
+                        </div>
+                        @if (Model.FakulteRaporlari.Count == 0)
+                        {
+                            <div class="alert alert-light border text-muted mb-0">Bu dönem için birim verisi bulunamadı.</div>
+                        }
+                        else
+                        {
+                            <div style="height: 330px; overflow-y: auto; padding-right: 4px;">
+                                <div id="fakulteChartWrapper" style="height: 320px; width: 100%; position: relative;">
+                                    <canvas id="fakulteChart"></canvas>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </div>
+
+                <div class="col-lg-6">
+                    <div class="portal-card p-4 h-100">
+                        <div class="mb-3">
+                            <h2 class="section-heading">Dönemlere Göre Başvuru ve Puan Trendi</h2>
+                            <p class="section-sub">Akademik dönemler boyunca başvuru sayısı ve ortalama puan seyri</p>
+                        </div>
+                        @if (Model.DonemTrendleri.Count == 0)
+                        {
+                            <div class="alert alert-light border text-muted mb-0">Dönem verisi bulunamadı.</div>
+                        }
+                        else
+                        {
+                            <div class="chart-box-lg">
+                                <canvas id="trendChart"></canvas>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SATIR 2 (4 + 4 + 4): FAALİYET TÜRÜ, CİNSİYET VE YAŞ GRUPLARI -->
+        <section id="demografi" class="mb-3">
+            <div class="row g-3">
+                <div class="col-lg-4">
+                    <div class="portal-card p-4 h-100">
+                        <div class="mb-3">
+                            <h2 class="section-heading">Faaliyet Türü Dağılımı</h2>
+                            <p class="section-sub">Yayın, proje, atıf ve diğer kalemler</p>
+                        </div>
+                        @if (Model.KategoriRaporlari.Count == 0)
+                        {
+                            <div class="alert alert-light border text-muted mb-0">Faaliyet kaydı bulunamadı.</div>
+                        }
+                        else
+                        {
+                            <div class="chart-box-sm">
+                                <canvas id="kategoriChart"></canvas>
+                            </div>
+                        }
+                    </div>
+                </div>
+
+                <div class="col-lg-4">
+                    <div class="portal-card p-4 h-100">
+                        <div class="mb-3">
+                            <h2 class="section-heading">Cinsiyet Dağılımı</h2>
+                            <p class="section-sub">Kayıtlı veri: @Model.CinsiyetVerisiOlanPersonel / @Model.AktifAkademikPersonel akademisyen</p>
+                        </div>
+                        @if (Model.CinsiyetRaporlari.Count == 0)
+                        {
+                            <div class="alert alert-light border text-muted mb-0">
+                                Kullanıcılara henüz cinsiyet bilgisi girilmemiştir.
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="chart-box-sm">
+                                <canvas id="cinsiyetChart"></canvas>
+                            </div>
+                        }
+                    </div>
+                </div>
+
+                <div class="col-lg-4">
+                    <div class="portal-card p-4 h-100">
+                        <div class="mb-3">
+                            <h2 class="section-heading">Yaş Grubu Dağılımı</h2>
+                            <p class="section-sub">Ortalama Yaş: <strong>@(Model.OrtalamaYas > 0 ? Model.OrtalamaYas.ToString("0.0") : "-")</strong> (@Model.YasVerisiOlanPersonel kayıt)</p>
+                        </div>
+                        @if (Model.YasGrubuRaporlari.Count == 0)
+                        {
+                            <div class="alert alert-light border text-muted mb-0">
+                                Kullanıcılara henüz doğum tarihi girilmemiştir.
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="chart-box-sm">
+                                <canvas id="yasChart"></canvas>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SATIR 3 (6 + 6): UNVAN DAĞILIMI VE BAŞVURU DURUMLARI -->
+        <section class="mb-4">
+            <div class="row g-3">
+                <div class="col-lg-6">
+                    <div class="portal-card p-4 h-100">
+                        <div class="mb-3">
+                            <h2 class="section-heading">Akademik Unvanlara Göre Başvuru ve Puan</h2>
+                            <p class="section-sub">Unvan bazında başvuru yoğunluğu ve ortalama teşvik puanı</p>
+                        </div>
+                        @if (Model.UnvanRaporlari.Count == 0)
+                        {
+                            <div class="alert alert-light border text-muted mb-0">Unvan verisi bulunamadı.</div>
+                        }
+                        else
+                        {
+                            <div class="chart-box-md">
+                                <canvas id="unvanChart"></canvas>
+                            </div>
+                        }
+                    </div>
+                </div>
+
+                <div class="col-lg-6">
+                    <div class="portal-card p-4 h-100">
+                        <div class="mb-3">
+                            <h2 class="section-heading">Teşvik Puanı Dağılımı (Puan Dilimleri)</h2>
+                            <p class="section-sub">30 puan teşvik barajı ve puan aralıklarına göre başvuru sayıları</p>
+                        </div>
+                        @if (Model.PuanDilimleri.Count == 0)
+                        {
+                            <div class="alert alert-light border text-muted mb-0">Bu dönem için puan verisi bulunamadı.</div>
+                        }
+                        else
+                        {
+                            <div class="chart-box-md">
+                                <canvas id="puanDilimChart"></canvas>
+                            </div>
+                        }
+                    </div>
+                </div>
+        </section>
+
+        <!-- SATIR 4 (12 TAM GENİŞLİK): DETAYLI RAPOR TABLOLARI -->
+        <section id="birim-raporlari" class="mb-4">
+            <div class="portal-card p-4">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                    <div>
+                        <h2 class="section-heading">Detaylı Birim ve Faaliyet Raporları</h2>
+                        <p class="section-sub">Kişisel veriler gizli tutularak yalnızca birim, bölüm ve kategori özetleri listelenmektedir.</p>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline-primary fw-semibold" onclick="exportFakulteCsv()">
+                        <i class="bi bi-file-earmark-spreadsheet me-1"></i> Fakülte Raporunu İndir (CSV)
+                    </button>
+                </div>
+
+                <ul class="nav nav-tabs mb-3" id="raporTabs" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active fw-semibold" data-bs-toggle="tab" data-bs-target="#tab-fakulte" type="button">
+                            Fakülte / Birim Raporu (@Model.FakulteRaporlari.Count)
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link fw-semibold" data-bs-toggle="tab" data-bs-target="#tab-bolum" type="button">
+                            Bölüm Bazlı Rapor (@Model.BolumRaporlari.Count)
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link fw-semibold" data-bs-toggle="tab" data-bs-target="#tab-kategori" type="button">
+                            Faaliyet Kategori Raporu (@Model.KategoriRaporlari.Count)
+                        </button>
+                    </li>
+                </ul>
+
+                <div class="tab-content">
+                    <div class="tab-pane fade show active" id="tab-fakulte">
+                        <div class="table-responsive">
+                            <table class="table portal-table table-hover mb-0" id="fakulteRaporTable">
+                                <thead>
+                                    <tr>
+                                        <th>Fakülte / Birim Adı</th>
+                                        <th class="text-end">Akademik Personel</th>
+                                        <th class="text-end">Ort. Yaş</th>
+                                        <th class="text-end">Başvuru Sayısı</th>
+                                        <th class="text-end">Katılım (%)</th>
+                                        <th class="text-end">Faaliyet Adedi</th>
+                                        <th class="text-end">Onaylanan</th>
+                                        <th class="text-end">Ort. Puan</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @if (Model.FakulteRaporlari.Count == 0)
+                                    {
+                                        <tr><td colspan="8" class="text-center text-muted py-4">Kayıt bulunamadı.</td></tr>
+                                    }
+                                    else
+                                    {
+                                        foreach (var f in Model.FakulteRaporlari)
+                                        {
+                                            <tr>
+                                                <td class="fw-semibold">@f.FakulteAdi</td>
+                                                <td class="text-end">@f.PersonelSayisi</td>
+                                                <td class="text-end text-muted">@(f.OrtalamaYas.HasValue ? f.OrtalamaYas.Value.ToString("0.0") : "-")</td>
+                                                <td class="text-end fw-bold text-primary">@f.BasvuruSayisi</td>
+                                                <td class="text-end">%@f.KatilimOrani.ToString("0.0")</td>
+                                                <td class="text-end">@f.FaaliyetSayisi</td>
+                                                <td class="text-end text-success fw-semibold">@f.OnaylananSayisi</td>
+                                                <td class="text-end fw-bold">@f.OrtalamaPuan.ToString("0.00")</td>
+                                            </tr>
+                                        }
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="tab-pane fade" id="tab-bolum">
+                        <div class="mb-3" style="max-width: 340px;">
+                            <input type="text" id="bolumSearchInput" class="form-control form-control-sm" placeholder="Bölüm veya fakülte adı ile ara..." oninput="filterBolumTable()" />
+                        </div>
+                        <div class="table-responsive" style="max-height: 380px; overflow-y: auto;">
+                            <table class="table portal-table table-hover mb-0" id="bolumRaporTable">
+                                <thead>
+                                    <tr>
+                                        <th>Bölüm Adı</th>
+                                        <th>Bağlı Birim / Fakülte</th>
+                                        <th class="text-end">Personel</th>
+                                        <th class="text-end">Başvuru</th>
+                                        <th class="text-end">Faaliyet</th>
+                                        <th class="text-end">Onaylanan</th>
+                                        <th class="text-end">Ort. Puan</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @if (Model.BolumRaporlari.Count == 0)
+                                    {
+                                        <tr><td colspan="7" class="text-center text-muted py-4">Bölüm verisi bulunamadı.</td></tr>
+                                    }
+                                    else
+                                    {
+                                        foreach (var b in Model.BolumRaporlari)
+                                        {
+                                            <tr>
+                                                <td class="fw-semibold">@b.BolumAdi</td>
+                                                <td class="text-muted">@b.FakulteAdi</td>
+                                                <td class="text-end">@b.PersonelSayisi</td>
+                                                <td class="text-end fw-bold text-primary">@b.BasvuruSayisi</td>
+                                                <td class="text-end">@b.FaaliyetSayisi</td>
+                                                <td class="text-end text-success fw-semibold">@b.OnaylananSayisi</td>
+                                                <td class="text-end fw-bold">@b.OrtalamaPuan.ToString("0.00")</td>
+                                            </tr>
+                                        }
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="tab-pane fade" id="tab-kategori">
+                        <div class="table-responsive">
+                            <table class="table portal-table table-hover mb-0">
+                                <thead>
+                                    <tr>
+                                        <th>Faaliyet Kategorisi</th>
+                                        <th class="text-end">Toplam Kayıt</th>
+                                        <th class="text-end">YÖKSİS Kaynaklı</th>
+                                        <th class="text-end">Onaylanan Faaliyet</th>
+                                        <th class="text-end">Toplam Puan Katkısı</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @if (Model.KategoriRaporlari.Count == 0)
+                                    {
+                                        <tr><td colspan="5" class="text-center text-muted py-4">Faaliyet kaydı bulunamadı.</td></tr>
+                                    }
+                                    else
+                                    {
+                                        foreach (var k in Model.KategoriRaporlari)
+                                        {
+                                            <tr>
+                                                <td class="fw-semibold">@k.KategoriAdi</td>
+                                                <td class="text-end fw-bold text-primary">@k.Adet</td>
+                                                <td class="text-end">@k.YoksisAdet</td>
+                                                <td class="text-end text-success fw-semibold">@k.OnayliAdet</td>
+                                                <td class="text-end fw-bold">@k.ToplamPuan.ToString("0.00")</td>
+                                            </tr>
+                                        }
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SATIR 5 (6 + 6): SÜREÇ TAKVİMİ VE DUYURULAR -->
+        <section class="row g-3" id="alt-bilgi-alani">
+            <div class="col-lg-6">
+                <div class="portal-card p-4 h-100">
+                    <div class="mb-3">
+                        <h2 class="section-heading">Akademik Teşvik Süreç Takvimi</h2>
+                        <p class="section-sub">Sistemde tanımlı güncel başvuru ve komisyon tarihleri</p>
+                    </div>
+                    @if (Model.TakvimAdimlari.Count == 0)
+                    {
+                        <div class="alert alert-light border text-muted mb-0">Bu dönem için tanımlı süreç takvimi bulunmamaktadır.</div>
+                    }
+                    else
+                    {
+                        <div class="row g-2">
+                            @foreach (var adim in Model.TakvimAdimlari)
+                            {
+                                var isAktif = adim.Durum == "Aktif";
+                                var badgeCls = adim.Durum == "Aktif" ? "badge-aktif" : (adim.Durum == "Tamamlandı" ? "badge-tamam" : "badge-bekle");
+                                <div class="col-sm-6">
+                                    <div class="timeline-step @(isAktif ? "active-step" : "")">
+                                        <span class="timeline-badge @badgeCls">@adim.Durum</span>
+                                        <div class="fw-bold" style="font-size: 13.5px; color: var(--atos-navy);">@adim.Baslik</div>
+                                        <div class="text-muted mt-1" style="font-size: 12px;">
+                                            <i class="bi bi-calendar-event me-1"></i>
+                                            @if (adim.Baslangic.Date == adim.Bitis.Date)
+                                            {
+                                                @adim.Baslangic.ToString("dd.MM.yyyy")
+                                            }
+                                            else
+                                            {
+                                                @($"{adim.Baslangic:dd.MM.yyyy} - {adim.Bitis:dd.MM.yyyy}")
+                                            }
+                                        </div>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+            </div>
+
+            <div class="col-lg-6">
+                <div class="portal-card p-4 h-100">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <div>
+                            <h2 class="section-heading">Duyurular ve Bilgilendirmeler</h2>
+                            <p class="section-sub">Komisyon ve sistem duyuruları</p>
+                        </div>
+                        <span class="badge bg-primary rounded-pill">@Model.Duyurular.Count</span>
+                    </div>
+
+                    @if (Model.Duyurular.Count == 0)
+                    {
+                        <div class="alert alert-light border text-muted mb-0">Henüz yayınlanmış duyuru bulunmamaktadır.</div>
+                    }
+                    else
+                    {
+                        <div class="list-group list-group-flush" style="max-height: 310px; overflow-y: auto;">
+                            @foreach (var d in Model.Duyurular)
+                            {
+                                <div class="list-group-item px-0 py-3">
+                                    <div class="d-flex justify-content-between align-items-start gap-2">
+                                        <div class="fw-bold" style="font-size: 14px; color: var(--atos-navy);">@d.Baslik</div>
+                                        <small class="text-muted flex-shrink-0">@d.OlusturmaTarihi.ToString("dd.MM.yyyy")</small>
+                                    </div>
+                                    @if (!string.IsNullOrWhiteSpace(d.Icerik))
+                                    {
+                                        <p class="text-muted mb-1 mt-1" style="font-size: 13px;">@d.Icerik</p>
+                                    }
+                                    @if (!string.IsNullOrWhiteSpace(d.Url))
+                                    {
+                                        <a href="@d.Url" target="_blank" rel="noopener noreferrer" class="small fw-semibold text-decoration-none">
+                                            Detay / Bağlantı <i class="bi bi-box-arrow-up-right ms-1"></i>
+                                        </a>
+                                    }
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+            </div>
+        </section>
+    </main>
+
+        <footer class="mt-5 text-white" style="background: linear-gradient(135deg, #0f172a 0%, #1a365d 100%);">
+            <div class="container py-5">
+                <div class="mx-auto" style="max-width: 780px;">
+                    <!-- İLETİŞİM -->
+                    <div class="text-center mb-3">
+                        <h5 class="fw-bold mb-2">İletişim</h5>
+                        <hr class="border-light opacity-25 mt-0 mb-3" />
+                    </div>
+                    <ul class="list-unstyled small mb-4" style="line-height: 2.1;">
+                        <li>
+                            <i class="bi bi-house-door-fill me-2 opacity-75"></i>
+                            <strong>@Model.IletisimBilgisi.KurumAdi</strong> — @Model.IletisimBilgisi.Adres
+                        </li>
+                        @if (!string.IsNullOrWhiteSpace(Model.IletisimBilgisi.Eposta))
+                        {
+                            <li>
+                                <i class="bi bi-envelope-fill me-2 opacity-75"></i>
+                                <a href="mailto:@Model.IletisimBilgisi.Eposta" class="text-white text-decoration-none">@Model.IletisimBilgisi.Eposta</a>
+                            </li>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(Model.IletisimBilgisi.Telefon))
+                        {
+                            <li>
+                                <i class="bi bi-telephone-fill me-2 opacity-75"></i>
+                                @Model.IletisimBilgisi.Telefon
+                            </li>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(Model.IletisimBilgisi.Faks))
+                        {
+                            <li>
+                                <i class="bi bi-printer-fill me-2 opacity-75"></i>
+                                @Model.IletisimBilgisi.Faks
+                            </li>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(Model.IletisimBilgisi.WebSiteUrl))
+                        {
+                            <li>
+                                <i class="bi bi-globe2 me-2 opacity-75"></i>
+                                <a href="@Model.IletisimBilgisi.WebSiteUrl" target="_blank" rel="noopener noreferrer" class="text-white text-decoration-none">@Model.IletisimBilgisi.WebSiteUrl</a>
+                            </li>
+                        }
+                    </ul>
+
+                    <!-- SOSYAL MEDYA -->
+                    <div class="text-center mb-3">
+                        <h5 class="fw-bold mb-2">Sosyal Medya</h5>
+                        <hr class="border-light opacity-25 mt-0 mb-3" />
+                    </div>
+                    <div class="d-flex justify-content-center align-items-center gap-4 fs-5">
+                        @if (!string.IsNullOrWhiteSpace(Model.IletisimBilgisi.FacebookUrl))
+                        {
+                            <a href="@Model.IletisimBilgisi.FacebookUrl" target="_blank" rel="noopener noreferrer" class="text-white opacity-75 text-decoration-none" title="Facebook">
+                                <i class="bi bi-facebook"></i>
+                            </a>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(Model.IletisimBilgisi.XUrl))
+                        {
+                            <a href="@Model.IletisimBilgisi.XUrl" target="_blank" rel="noopener noreferrer" class="text-white opacity-75 text-decoration-none" title="X">
+                                <i class="bi bi-twitter-x"></i>
+                            </a>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(Model.IletisimBilgisi.LinkedInUrl))
+                        {
+                            <a href="@Model.IletisimBilgisi.LinkedInUrl" target="_blank" rel="noopener noreferrer" class="text-white opacity-75 text-decoration-none" title="LinkedIn">
+                                <i class="bi bi-linkedin"></i>
+                            </a>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(Model.IletisimBilgisi.InstagramUrl))
+                        {
+                            <a href="@Model.IletisimBilgisi.InstagramUrl" target="_blank" rel="noopener noreferrer" class="text-white opacity-75 text-decoration-none" title="Instagram">
+                                <i class="bi bi-instagram"></i>
+                            </a>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(Model.IletisimBilgisi.YouTubeUrl))
+                        {
+                            <a href="@Model.IletisimBilgisi.YouTubeUrl" target="_blank" rel="noopener noreferrer" class="text-white opacity-75 text-decoration-none" title="YouTube">
+                                <i class="bi bi-youtube"></i>
+                            </a>
+                        }
+                    </div>
+                </div>
+            </div>
+            <div class="py-3 text-center small" style="background: rgba(0, 0, 0, 0.25); color: rgba(255, 255, 255, 0.72);">
+                <div class="container d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <span><strong>Giresun Üniversitesi</strong> · Akademik Teşvik Ödeneği Sistemi (ATOSİS)</span>
+                    <span>Veriler canlı sistem kayıtlarından derlenmektedir · <a href="/Login" class="text-white text-decoration-none fw-semibold">Sisteme Giriş</a></span>
+                </div>
+            </div>
+        </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+    <script>
+        const palette = ['#1a365d', '#2563eb', '#059669', '#d97706', '#7c3aed', '#0891b2', '#dc2626', '#4f46e5', '#64748b'];
+
+        // 1) Fakülte Grafiği
+        const fakLabels = @Html.Raw(fakLabels);
+        const fakPersonel = @Html.Raw(fakPersonel);
+        const fakBasvuru = @Html.Raw(fakBasvuru);
+        if (document.getElementById('fakulteChart') && fakLabels.length > 0) {
+            const fakWrapper = document.getElementById('fakulteChartWrapper');
+            if (fakWrapper) {
+                fakWrapper.style.height = Math.max(300, fakLabels.length * 40) + 'px';
+            }
+            new Chart(document.getElementById('fakulteChart'), {
+                type: 'bar',
+                data: {
+                    labels: fakLabels,
+                    datasets: [
+                        { label: 'Akademik Personel', data: fakPersonel, backgroundColor: '#cbd5e1', borderRadius: 6, maxBarThickness: 15 },
+                        { label: 'Başvuru Sayısı', data: fakBasvuru, backgroundColor: '#1a365d', borderRadius: 6, maxBarThickness: 15 }
+                    ]
+                },
+                options: {
+                    indexAxis: 'y',
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: 'top' } },
+                    scales: {
+                        x: { beginAtZero: true, ticks: { precision: 0 } },
+                        y: { ticks: { autoSkip: false, font: { size: 11.5, weight: '600' } } }
+                    }
+                }
+            });
+        }
+
+        // 2) Dönem Trendi
+        const trendLabels = @Html.Raw(trendLabels);
+        const trendBasvuru = @Html.Raw(trendBasvuru);
+        const trendOrtPuan = @Html.Raw(trendOrtPuan);
+        if (document.getElementById('trendChart') && trendLabels.length > 0) {
+            new Chart(document.getElementById('trendChart'), {
+                type: 'line',
+                data: {
+                    labels: trendLabels,
+                    datasets: [
+                        { label: 'Başvuru Sayısı', data: trendBasvuru, borderColor: '#1a365d', backgroundColor: 'rgba(26,54,93,0.12)', fill: true, tension: 0.3, yAxisID: 'y' },
+                        { label: 'Ortalama Puan', data: trendOrtPuan, borderColor: '#059669', backgroundColor: '#059669', tension: 0.3, yAxisID: 'y1' }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: { beginAtZero: true, position: 'left', ticks: { precision: 0 } },
+                        y1: { beginAtZero: true, position: 'right', grid: { drawOnChartArea: false }, max: 100 }
+                    }
+                }
+            });
+        }
+
+        // 3) Faaliyet Türü
+        const katLabels = @Html.Raw(katLabels);
+        const katAdet = @Html.Raw(katAdet);
+        if (document.getElementById('kategoriChart') && katLabels.length > 0) {
+            new Chart(document.getElementById('kategoriChart'), {
+                type: 'doughnut',
+                data: { labels: katLabels, datasets: [{ data: katAdet, backgroundColor: palette, borderWidth: 2, borderColor: '#ffffff' }] },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 11, font: { size: 11 } } } } }
+            });
+        }
+
+        // 4) Cinsiyet
+        const cinsiyetLabels = @Html.Raw(cinsiyetLabels);
+        const cinsiyetPersonel = @Html.Raw(cinsiyetPersonel);
+        if (document.getElementById('cinsiyetChart') && cinsiyetLabels.length > 0) {
+            new Chart(document.getElementById('cinsiyetChart'), {
+                type: 'doughnut',
+                data: { labels: cinsiyetLabels, datasets: [{ data: cinsiyetPersonel, backgroundColor: ['#1a365d', '#ec4899', '#64748b'], borderWidth: 2, borderColor: '#ffffff' }] },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 11, font: { size: 11 } } } } }
+            });
+        }
+
+        // 5) Yaş Grupları
+        const yasLabels = @Html.Raw(yasLabels);
+        const yasPersonel = @Html.Raw(yasPersonel);
+        const yasBasvuran = @Html.Raw(yasBasvuran);
+        if (document.getElementById('yasChart') && yasLabels.length > 0) {
+            new Chart(document.getElementById('yasChart'), {
+                type: 'bar',
+                data: {
+                    labels: yasLabels,
+                    datasets: [
+                        { label: 'Personel', data: yasPersonel, backgroundColor: '#cbd5e1', borderRadius: 5, maxBarThickness: 18 },
+                        { label: 'Başvuran', data: yasBasvuran, backgroundColor: '#2563eb', borderRadius: 5, maxBarThickness: 18 }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: 'bottom', labels: { boxWidth: 11, font: { size: 11 } } } },
+                    scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+                }
+            });
+        }
+
+        // 6) Unvan Dağılımı
+        const unvanLabels = @Html.Raw(unvanLabels);
+        const unvanBasvuru = @Html.Raw(unvanBasvuru);
+        const unvanOrtPuan = @Html.Raw(unvanOrtPuan);
+        if (document.getElementById('unvanChart') && unvanLabels.length > 0) {
+            new Chart(document.getElementById('unvanChart'), {
+                type: 'bar',
+                data: {
+                    labels: unvanLabels,
+                    datasets: [
+                        { label: 'Başvuru Sayısı', data: unvanBasvuru, backgroundColor: '#2563eb', borderRadius: 6, maxBarThickness: 26, yAxisID: 'y' },
+                        { label: 'Ortalama Puan', data: unvanOrtPuan, type: 'line', borderColor: '#d97706', backgroundColor: '#d97706', tension: 0.3, yAxisID: 'y1' }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: { beginAtZero: true, position: 'left', ticks: { precision: 0 } },
+                        y1: { beginAtZero: true, position: 'right', grid: { drawOnChartArea: false }, max: 100 }
+                    }
+                }
+            });
+        }
+
+            // 7) Puan Dilimleri
+            const puanLabels = @Html.Raw(puanLabels);
+            const puanAdet = @Html.Raw(puanAdet);
+            if (document.getElementById('puanDilimChart') && puanLabels.length > 0) {
+                new Chart(document.getElementById('puanDilimChart'), {
+                    type: 'bar',
+                    data: {
+                        labels: puanLabels,
+                        datasets: [{
+                            label: 'Başvuru Sayısı',
+                            data: puanAdet,
+                            backgroundColor: ['#94a3b8', '#3b82f6', '#2563eb', '#1d4ed8', '#1a365d'],
+                            borderRadius: 6,
+                            maxBarThickness: 28
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { display: false } },
+                        scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+                    }
+                });
+            }
+
+        function filterBolumTable() {
+            const q = (document.getElementById('bolumSearchInput')?.value || '').toLocaleLowerCase('tr-TR');
+            document.querySelectorAll('#bolumRaporTable tbody tr').forEach(tr => {
+                tr.style.display = tr.innerText.toLocaleLowerCase('tr-TR').includes(q) ? '' : 'none';
+            });
+        }
+
+        function exportFakulteCsv() {
+            const table = document.getElementById('fakulteRaporTable');
+            if (!table) return;
+            const rows = Array.from(table.querySelectorAll('tr')).map(tr =>
+                Array.from(tr.querySelectorAll('th, td'))
+                    .map(td => '"' + (td.innerText || '').replace(/"/g, '""').trim() + '"')
+                    .join(';')
+            );
+            const csv = '\uFEFF' + rows.join('\n');
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'ATOSIS_Fakulte_Raporu.csv';
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+    </script>
+</body>
+</html>

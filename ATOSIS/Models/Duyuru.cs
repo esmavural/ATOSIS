@@ -20,5 +20,7 @@ namespace ATOSIS.Models
         public string? Url { get; set; }
 
         public DateTime OlusturmaTarihi { get; set; } = DateTime.Now;
+        [MaxLength(30)]
+        public string Kategori { get; set; } = "DUYURU";
     }
 }

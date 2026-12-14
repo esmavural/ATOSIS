@@ -2182,9 +2182,12 @@
                 </div>
                 @if (Model.IsOversightRole)
                 {
-                    <div class="flex-shrink-0">
+                    <div class="flex-shrink-0 d-flex flex-wrap gap-2">
                         <button type="button" class="btn btn-primary shadow-sm" data-bs-toggle="modal" data-bs-target="#yardimciAddModal">
                             <i class="bi bi-plus-lg me-1"></i> Duyuru ekle
+                        </button>
+                        <button type="button" class="btn btn-outline-primary shadow-sm" data-bs-toggle="modal" data-bs-target="#portalIletisimModal">
+                            <i class="bi bi-gear me-1"></i> Portal İletişim &amp; Sosyal Medya
                         </button>
                     </div>
                 }
@@ -2234,34 +2237,43 @@
                             </li>
                         }
                     }
-                    <li class="list-group-item d-flex align-items-center">
-                        <i class="bi bi-folder-fill text-primary me-2"></i>
-                        <a class="text-decoration-none" target="_blank" rel="noopener noreferrer"
-                           href="https://www.giresun.edu.tr/Files/ckFiles/giresun-edu-tr/Akademik%20Tesvik%20Odenegi%20Sure%C3%A7%20Takvimi%202025%20-%20Online.pdf">
-                            Akademik Teşvik Ödeneği Süreç Takvimi
-                        </a>
-                    </li>
-                    <li class="list-group-item d-flex align-items-center">
-                        <i class="bi bi-folder-fill text-primary me-2"></i>
-                        <a class="text-decoration-none" target="_blank" rel="noopener noreferrer"
-                           href="https://www.giresun.edu.tr/Files/ckFiles/giresun-edu-tr/Akademik%20Tesvik%20Odenegi%20Yonetmeligi%202018_11834%20ve%202020_2043%20-%20Copy%201.pdf">
-                            Akademik Teşvik Ödeneği Yönetmeliği
-                        </a>
-                    </li>
-                    <li class="list-group-item d-flex align-items-center">
-                        <i class="bi bi-folder-fill text-primary me-2"></i>
-                        <a class="text-decoration-none" target="_blank" rel="noopener noreferrer"
-                           href="https://www.giresun.edu.tr/Files/ckFiles/giresun-edu-tr/GRU%20Akademik%20Tesvik%20Odenegi%20Basvuru%20Kilavuzu%202025%20ver%201.pdf">
-                            GRÜ Akademik Teşvik Ödeneği Başvuru Kılavuzu
-                        </a>
-                    </li>
-                    <li class="list-group-item d-flex align-items-center">
-                        <i class="bi bi-folder-fill text-primary me-2"></i>
-                        <a class="text-decoration-none" target="_blank" rel="noopener noreferrer"
-                           href="https://www.giresun.edu.tr/Files/ckFiles/giresun-edu-tr/KVKK%20Mevzuat%20Uyarinca%20AT%20Odenegi%20Basvurusu%20Aydinlatma%20Metni%202025.pdf">
-                            Akademik Teşvik Ödeneği Başvurusu Aydınlatma Metni
-                        </a>
-                    </li>
+                    @if (Model.YardimciFormlar != null)
+                    {
+                        @foreach (var f in Model.YardimciFormlar)
+                        {
+                            <li class="list-group-item d-flex align-items-start justify-content-between gap-3 flex-wrap">
+                                <div class="d-flex align-items-start flex-grow-1 min-w-0">
+                                    <i class="bi bi-folder-fill text-primary me-2 mt-1 flex-shrink-0"></i>
+                                    <div class="min-w-0">
+                                        @if (!string.IsNullOrWhiteSpace(f.Url))
+                                        {
+                                            <a class="text-decoration-none fw-medium" target="_blank" rel="noopener noreferrer" href="@f.Url">@f.Baslik</a>
+                                        }
+                                        else
+                                        {
+                                            <span class="fw-semibold d-block">@f.Baslik</span>
+                                        }
+                                        @if (!string.IsNullOrWhiteSpace(f.Icerik))
+                                        {
+                                            <div class="small text-muted mt-1" style="white-space: pre-wrap;">@f.Icerik</div>
+                                        }
+                                    </div>
+                                </div>
+                                <div class="d-flex align-items-center gap-2 flex-shrink-0 ms-auto">
+                                    <span class="badge bg-light text-primary border">Form / Belge</span>
+                                    @if (Model.IsOversightRole)
+                                    {
+                                        <button type="button" class="btn btn-sm btn-outline-secondary btn-yardimci-edit" data-id="@f.Id">Düzenle</button>
+                                        <form method="post" asp-page-handler="SekreteryaDeleteDuyuru" class="d-inline">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="id" value="@f.Id" />
+                                            <button type="button" class="btn btn-sm btn-outline-danger" onclick="confirmDeleteDuyuru(this)">Sil</button>
+                                        </form>
+                                    }
+                                </div>
+                            </li>
+                        }
+                    }
                 </ul>
             </div>
         </div>
@@ -2281,6 +2293,14 @@
                             @Html.AntiForgeryToken()
                             <div class="modal-body">
                                 <p class="rounded-2 p-3 mb-3 small border-0" style="background-color: #e6f0fa; color: #1e3c72;">Başlık zorunludur; açıklama metni veya bağlantıdan en az biri girilmelidir. Bağlantı varsa satır, alttaki sabit formlar gibi tıklanabilir link olarak görünür.</p>
+                                <div class="mb-3">
+                                    <label class="form-label">Kayıt Türü</label>
+                                    <select name="kategori" id="yardimciAddKategori" class="form-select">
+                                        <option value="DUYURU">Duyuru (Genel Bakış ve Portalda da görünür)</option>
+                                        <option value="FORM">Bilgi / Form Linki (Yalnızca Yardımcı Bilgiler / Formlar listesinde)</option>
+                                    </select>
+                                </div>
+                                
                                 <div class="mb-3">
                                     <label class="form-label">Başlık</label>
                                     <input type="text" name="baslik" id="yardimciAddBaslik" class="form-control" maxlength="200" required placeholder="Listede görünecek başlık" />
@@ -2315,6 +2335,13 @@
                             <input type="hidden" name="id" id="yardimciEditId" />
                             <div class="modal-body">
                                 <div class="mb-3">
+                                    <label class="form-label">Kayıt Türü</label>
+                                    <select name="kategori" id="yardimciEditKategori" class="form-select">
+                                        <option value="DUYURU">Duyuru</option>
+                                        <option value="FORM">Bilgi / Form Linki</option>
+                                    </select>
+                                </div>
+                                <div class="mb-3">
                                     <label class="form-label">Başlık</label>
                                     <input type="text" name="baslik" id="yardimciEditBaslik" class="form-control" maxlength="200" required />
                                 </div>
@@ -2330,6 +2357,72 @@
                             <div class="modal-footer">
                                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Vazgeç</button>
                                 <button type="submit" class="btn btn-primary">Kaydet</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal fade" id="portalIletisimModal" tabindex="-1" aria-hidden="true">
+                <div class="modal-dialog modal-dialog-centered modal-lg">
+                    <div class="modal-content">
+                        <div class="modal-header border-bottom" style="border-color: #dce8f5 !important;">
+                            <h5 class="modal-title fw-bold text-primary">Portal Alt Bilgi (İletişim &amp; Sosyal Medya)</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
+                        </div>
+                        <form method="post" asp-page-handler="SekreteryaSavePortalIletisim">
+                            @Html.AntiForgeryToken()
+                            <div class="modal-body">
+                                <div class="row g-3">
+                                    <div class="col-md-6">
+                                        <label class="form-label">Kurum Adı</label>
+                                        <input type="text" name="kurumAdi" class="form-control" value="@Model.PortalIletisimBilgisi.KurumAdi" maxlength="200" required />
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label">E-Posta</label>
+                                        <input type="email" name="eposta" class="form-control" value="@Model.PortalIletisimBilgisi.Eposta" maxlength="150" required />
+                                    </div>
+                                    <div class="col-12">
+                                        <label class="form-label">Adres</label>
+                                        <input type="text" name="adres" class="form-control" value="@Model.PortalIletisimBilgisi.Adres" maxlength="400" required />
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label">Telefon</label>
+                                        <input type="text" name="telefon" class="form-control" value="@Model.PortalIletisimBilgisi.Telefon" maxlength="50" />
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label">Faks</label>
+                                        <input type="text" name="faks" class="form-control" value="@Model.PortalIletisimBilgisi.Faks" maxlength="50" />
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label">Resmi Web Sitesi</label>
+                                        <input type="text" name="webSiteUrl" class="form-control" value="@Model.PortalIletisimBilgisi.WebSiteUrl" maxlength="300" placeholder="https://www.giresun.edu.tr" />
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label">Facebook URL</label>
+                                        <input type="text" name="facebookUrl" class="form-control" value="@Model.PortalIletisimBilgisi.FacebookUrl" maxlength="300" placeholder="https://www.facebook.com/giresununv" />
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label">X (Twitter) URL</label>
+                                        <input type="text" name="xUrl" class="form-control" value="@Model.PortalIletisimBilgisi.XUrl" maxlength="300" placeholder="https://x.com/giresununv" />
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label">LinkedIn URL</label>
+                                        <input type="text" name="linkedInUrl" class="form-control" value="@Model.PortalIletisimBilgisi.LinkedInUrl" maxlength="300" placeholder="https://www.linkedin.com/school/giresununv/posts/" />
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label">Instagram URL</label>
+                                        <input type="text" name="instagramUrl" class="form-control" value="@Model.PortalIletisimBilgisi.InstagramUrl" maxlength="300" placeholder="https://www.instagram.com/giresununv" />
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label">YouTube URL</label>
+                                        <input type="text" name="youTubeUrl" class="form-control" value="@Model.PortalIletisimBilgisi.YouTubeUrl" maxlength="300" placeholder="https://www.youtube.com/channel/UCM5yIpXV4MXeiQUCWLSlLFg" />
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="modal-footer">
+                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Vazgeç</button>
+                                <button type="submit" class="btn btn-primary">Kaydet ve Yayınla</button>
                             </div>
                         </form>
                     </div>
@@ -2886,7 +2979,7 @@
 
         });
 
-
+      
 let yoksisAktifKategoriKod = '';
 let yoksisAktifMaddeKod = '';
 let yoksisAktifMaddeBaslik = '';

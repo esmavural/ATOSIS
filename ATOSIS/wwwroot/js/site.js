@@ -581,6 +581,8 @@ document.querySelectorAll('.btn-yardimci-edit').forEach(function (btn) {
             document.getElementById('yardimciEditBaslik').value = d.baslik || '';
             document.getElementById('yardimciEditIcerik').value = d.icerik || '';
             document.getElementById('yardimciEditUrl').value = d.url || '';
+            var katEl = document.getElementById('yardimciEditKategori');
+            if (katEl) katEl.value = d.kategori || 'DUYURU';
             var el = document.getElementById('yardimciEditModal');
             if (el) new bootstrap.Modal(el).show();
         } catch (e) {

@@ -58,6 +58,7 @@ namespace ATOSIS.Data
         public DbSet<KomisyonUye> KomisyonUyeleri { get; set; }
 
         public DbSet<Duyuru> Duyurular { get; set; }
+        public DbSet<PortalIletisim> PortalIletisimAyarlari { get; set; }
         public DbSet<Bildirim> Bildirimler { get; set; }
         public DbSet<BasvuruRevizeMesaj> BasvuruRevizeMesajlari { get; set; }
         public DbSet<YoksisAktarimKaydi> YoksisAktarimKayitlari { get; set; }

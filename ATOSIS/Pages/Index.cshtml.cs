@@ -217,6 +217,8 @@ namespace ATOSIS.Pages
         public List<Kullanici> BaskanBirimKullaniciSecimListesi { get; set; } = new();
         public List<DonemMiniDto> IncomingDonemFiltreSecenekleri { get; set; } = new();
         public List<Duyuru> Duyurular { get; set; } = new();
+        public List<Duyuru> YardimciFormlar { get; set; } = new();
+        public PortalIletisim PortalIletisimBilgisi { get; set; } = new();
 
         /// <summary>Admin paneli: Q1–Q4 katsayıları (SCI/SSCI/AHCI).</summary>
         public List<AdminQSinifiRowDto> AdminQSinifSatirlari { get; set; } = new();
@@ -489,10 +491,24 @@ namespace ATOSIS.Pages
                 await LoadAdminSekreteryaAtamaListesiAsync();
             }
 
-            Duyurular = await _context.Duyurular.AsNoTracking()
+            var tumYardimciKayitlar = await _context.Duyurular.AsNoTracking()
                 .OrderByDescending(d => d.OlusturmaTarihi)
-                .Take(50)
+                .Take(100)
                 .ToListAsync();
+
+            Duyurular = tumYardimciKayitlar
+                .Where(d => !string.Equals(d.Kategori, "FORM", StringComparison.OrdinalIgnoreCase))
+                .Take(50)
+                .ToList();
+
+            YardimciFormlar = tumYardimciKayitlar
+                .Where(d => string.Equals(d.Kategori, "FORM", StringComparison.OrdinalIgnoreCase))
+                .OrderBy(d => d.Id)
+                .ToList();
+            PortalIletisimBilgisi = await _context.PortalIletisimAyarlari
+    .AsNoTracking()
+    .OrderBy(x => x.Id)
+    .FirstOrDefaultAsync() ?? new PortalIletisim();
 
             return Page();
         }
@@ -1365,14 +1381,21 @@ namespace ATOSIS.Pages
             if (!CurrentUserIsOversight()) return Unauthorized();
             var d = await _context.Duyurular.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id);
             if (d == null) return NotFound();
-            return new JsonResult(new { id = d.Id, baslik = d.Baslik, icerik = d.Icerik, url = d.Url ?? "" });
+            return new JsonResult(new
+            {
+                id = d.Id,
+                baslik = d.Baslik,
+                icerik = d.Icerik,
+                url = d.Url ?? "",
+                kategori = string.IsNullOrWhiteSpace(d.Kategori) ? "DUYURU" : d.Kategori
+            });
         }
 
-        public async Task<IActionResult> OnPostSekreteryaAddDuyuruAsync(string baslik, string? icerik, string? url)
+        public async Task<IActionResult> OnPostSekreteryaAddDuyuruAsync(string baslik, string? icerik, string? url, string? kategori)
         {
             baslik = (baslik ?? "").Trim();
             icerik = (icerik ?? "").Trim();
-
+            var kat = string.Equals(kategori, "FORM", StringComparison.OrdinalIgnoreCase) ? "FORM" : "DUYURU";
             var userId = HttpContext.Session.GetInt32("UserId");
             if (!CurrentUserIsOversight()) return Forbid();
             if (!YardimciGirisGecerli(baslik, icerik, url))
@@ -1385,19 +1408,20 @@ namespace ATOSIS.Pages
                 Baslik = baslik.Trim(),
                 Icerik = (icerik ?? "").Trim(),
                 Url = NormalizeYardimciUrl(url),
+                Kategori = kat,
                 OlusturmaTarihi = DateTime.Now
             });
             await _context.SaveChangesAsync();
-            await _logService.LogYazAsync(userId, "SEKRETERYA_DUYURU_EKLE", $"Duyuru eklendi: {baslik}");
+            await _logService.LogYazAsync(userId, "SEKRETERYA_DUYURU_EKLE", $"{kat} eklendi: {baslik}");
             TempData["SekreteryaMesaj"] = "Kayıt eklendi.";
             return RedirectToPage();
         }
 
-        public async Task<IActionResult> OnPostSekreteryaUpdateDuyuruAsync(int id, string baslik, string? icerik, string? url)
+        public async Task<IActionResult> OnPostSekreteryaUpdateDuyuruAsync(int id, string baslik, string? icerik, string? url, string? kategori)
         {
             baslik = (baslik ?? "").Trim();
             icerik = (icerik ?? "").Trim();
-
+            var kat = string.Equals(kategori, "FORM", StringComparison.OrdinalIgnoreCase) ? "FORM" : "DUYURU";
             var userId = HttpContext.Session.GetInt32("UserId");
             if (!CurrentUserIsOversight()) return Forbid();
             if (!YardimciGirisGecerli(baslik, icerik, url))
@@ -1410,8 +1434,9 @@ namespace ATOSIS.Pages
             d.Baslik = baslik.Trim();
             d.Icerik = (icerik ?? "").Trim();
             d.Url = NormalizeYardimciUrl(url);
+            d.Kategori = kat;
             await _context.SaveChangesAsync();
-            await _logService.LogYazAsync(userId, "SEKRETERYA_DUYURU_GUNCELLE", $"Duyuru güncellendi: {baslik}", "Duyurular", id);
+            await _logService.LogYazAsync(userId, "SEKRETERYA_DUYURU_GUNCELLE", $"{kat} güncellendi: {baslik}", "Duyurular", id);
             TempData["SekreteryaMesaj"] = "Kayıt güncellendi.";
             return RedirectToPage();
         }
@@ -1428,6 +1453,40 @@ namespace ATOSIS.Pages
                 await _logService.LogYazAsync(userId, "SEKRETERYA_DUYURU_SILME", $"Duyuru silindi. ID: {id}", "Duyurular", id);
                 TempData["SekreteryaMesaj"] = "Kayıt silindi.";
             }
+            return RedirectToPage();
+        }
+
+        public async Task<IActionResult> OnPostSekreteryaSavePortalIletisimAsync(
+    string kurumAdi, string adres, string eposta, string telefon, string faks,
+    string? webSiteUrl, string? facebookUrl, string? xUrl, string? linkedInUrl,
+    string? instagramUrl, string? youTubeUrl)
+        {
+            var userId = HttpContext.Session.GetInt32("UserId");
+            if (!CurrentUserIsOversight()) return Forbid();
+
+            var ayar = await _context.PortalIletisimAyarlari.OrderBy(x => x.Id).FirstOrDefaultAsync();
+            if (ayar == null)
+            {
+                ayar = new PortalIletisim();
+                _context.PortalIletisimAyarlari.Add(ayar);
+            }
+
+            ayar.KurumAdi = (kurumAdi ?? "").Trim();
+            ayar.Adres = (adres ?? "").Trim();
+            ayar.Eposta = (eposta ?? "").Trim();
+            ayar.Telefon = (telefon ?? "").Trim();
+            ayar.Faks = (faks ?? "").Trim();
+            ayar.WebSiteUrl = NormalizeYardimciUrl(webSiteUrl);
+            ayar.FacebookUrl = NormalizeYardimciUrl(facebookUrl);
+            ayar.XUrl = NormalizeYardimciUrl(xUrl);
+            ayar.LinkedInUrl = NormalizeYardimciUrl(linkedInUrl);
+            ayar.InstagramUrl = NormalizeYardimciUrl(instagramUrl);
+            ayar.YouTubeUrl = NormalizeYardimciUrl(youTubeUrl);
+            ayar.GuncellemeTarihi = DateTime.Now;
+
+            await _context.SaveChangesAsync();
+            await _logService.LogYazAsync(userId, "SEKRETERYA_ILETISIM_GUNCELLE", "Portal iletişim ve sosyal medya bilgileri güncellendi.");
+            TempData["SekreteryaMesaj"] = "Portal iletişim ve sosyal medya bilgileri güncellendi.";
             return RedirectToPage();
         }
 
