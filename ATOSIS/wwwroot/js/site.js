@@ -506,7 +506,7 @@ function initializeIndexPage(config) {
             : (isKomisyon || isAtddik) ? komisyonViewsFull
                 : standartViews;
 
-    if (config.selectedRolId == 7) {
+    if (config.selectedRolId == 6) {
         allowedViews.push('system-dev', 'incoming-apps', 'secretariat-commission-decisions', 'all-users', 'secretariat-commissions', 'process-calendar');
     }
 

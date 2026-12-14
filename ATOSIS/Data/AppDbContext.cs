@@ -317,7 +317,7 @@ namespace ATOSIS.Data
 
             // 12. SÜPER KULLANICIYA ROLÜNÜ BAĞLA
             modelBuilder.Entity<Kullanici_Roller>().HasData(
-                new Kullanici_Roller { Id = 1, KullaniciId = 8, RolId = 7 }
+                new Kullanici_Roller { Id = 1, KullaniciId = 8, RolId = 6 }
             );
         }
     }
