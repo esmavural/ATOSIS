@@ -17,6 +17,8 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.AspNetCore.Hosting;
+using ClosedXML.Excel;
+using System.Text.RegularExpressions;
 
 namespace ATOSIS.Pages
 {
@@ -1576,6 +1578,391 @@ namespace ATOSIS.Pages
             return RedirectToPage();
         }
 
+        private static string BuildKomisyonExcelEtiketi(
+            Komisyon k,
+            IReadOnlyDictionary<int, (int MinT1, int MaxT1, int CountT1)> bounds)
+        {
+            bool atddikMi = KomisyonAtddikSayilir(k, bounds);
+            var turAd = atddikMi
+                ? "ATDDİK (Üst Komisyon)"
+                : (k.KomisyonTur?.TurAdi ?? "Birim Akademik Teşvik Komisyonu");
+            var fakAd = k.Fakultesi?.FakultesiAdi ?? "Üniversite Geneli";
+            return k.Bolum != null
+                ? $"{fakAd} / {k.Bolum.BolumAdi} — {turAd}"
+                : $"{fakAd} — {turAd}";
+        }
+
+        public async Task<IActionResult> OnGetSekreteryaKomisyonSablonIndirAsync(int? fakulteId)
+        {
+            if (!CurrentUserIsOversight()) return Forbid();
+
+            if (fakulteId.HasValue && fakulteId.Value > 0)
+            {
+                bool komVarMi = await _context.Komisyonlar.AnyAsync(k =>
+                    k.FakulteId == fakulteId.Value && k.KomisyonTurId == KomisyonTurBirimId && k.BolumId == null);
+                if (!komVarMi)
+                {
+                    _context.Komisyonlar.Add(new Komisyon
+                    {
+                        KomisyonTurId = KomisyonTurBirimId,
+                        FakulteId = fakulteId.Value,
+                        BolumId = null,
+                        AktifMi = true
+                    });
+                    await _context.SaveChangesAsync();
+                }
+            }
+
+            var tumKomisyonlar = await _context.Komisyonlar.AsNoTracking()
+                .Include(k => k.KomisyonTur)
+                .Include(k => k.Fakultesi)
+                .Include(k => k.Bolum)
+                .Where(k => k.AktifMi)
+                .OrderBy(k => k.FakulteId ?? int.MaxValue)
+                .ThenBy(k => k.KomisyonTurId)
+                .ThenBy(k => k.Id)
+                .ToListAsync();
+
+            var bounds = BuildFakulteBolumsuzBirimTurMinMax(tumKomisyonlar);
+
+            var komisyonlar = (fakulteId.HasValue && fakulteId.Value > 0)
+                ? tumKomisyonlar.Where(k => k.FakulteId == fakulteId.Value).ToList()
+                : tumKomisyonlar;
+
+            // Yalnızca Admin / Sekreterya / SüperKullanıcı olan teknik hesapları akademisyen listesinden çıkar
+            var rolSatirlari = await _context.Kullanici_Roller.AsNoTracking()
+                .Select(kr => new { kr.KullaniciId, kr.RolId })
+                .ToListAsync();
+            var teknikHesapIds = rolSatirlari
+                .GroupBy(x => x.KullaniciId)
+                .Where(g => g.All(x => x.RolId == 5 || x.RolId == 6 || x.RolId == 7))
+                .Select(g => g.Key)
+                .ToHashSet();
+
+            var sessionUserId = HttpContext.Session.GetInt32("UserId");
+
+            var personelQuery = _context.Kullanicilar.AsNoTracking()
+                .Include(u => u.Unvan)
+                .Include(u => u.Fakultesi)
+                .Include(u => u.Bolum)
+                .Where(u => u.Aktif && u.Id != sessionUserId);
+
+            if (fakulteId.HasValue && fakulteId.Value > 0)
+                personelQuery = personelQuery.Where(u => u.FakultesiId == fakulteId.Value);
+
+            var personeller = (await personelQuery
+                .OrderBy(u => u.FakultesiId)
+                .ThenBy(u => u.BolumId)
+                .ThenBy(u => u.Soyad)
+                .ThenBy(u => u.Ad)
+                .ToListAsync())
+                .Where(u => !teknikHesapIds.Contains(u.Id))
+                .ToList();
+
+            var aktifUyelikler = await _context.KomisyonUyeleri.AsNoTracking()
+                .Include(ku => ku.Komisyon).ThenInclude(k => k!.KomisyonTur)
+                .Include(ku => ku.Komisyon).ThenInclude(k => k!.Fakultesi)
+                .Include(ku => ku.Komisyon).ThenInclude(k => k!.Bolum)
+                .Include(ku => ku.UyelikTuru)
+                .Where(ku => ku.AktifMi)
+                .ToListAsync();
+            var aktifUyelikMap = aktifUyelikler
+                .GroupBy(ku => ku.KullaniciId)
+                .ToDictionary(g => g.Key, g => g.First());
+
+            var uyelikTurleri = await _context.KomisyonUyelikTurleri.AsNoTracking()
+                .OrderBy(t => t.Id)
+                .ToListAsync();
+
+            using var wb = new XLWorkbook();
+            var wsAtama = wb.Worksheets.Add("Komisyon_Atamalari");
+            var wsKomisyon = wb.Worksheets.Add("Komisyon_Listesi");
+            var wsUyelik = wb.Worksheets.Add("Gorev_Turleri");
+
+            wsAtama.Cell(1, 1).Value = "Fakülte";
+            wsAtama.Cell(1, 2).Value = "Bölüm";
+            wsAtama.Cell(1, 3).Value = "Unvan";
+            wsAtama.Cell(1, 4).Value = "Ad Soyad";
+            wsAtama.Cell(1, 5).Value = "E-Posta";
+            wsAtama.Cell(1, 6).Value = "Komisyon";
+            wsAtama.Cell(1, 7).Value = "Görev Seçimi";
+
+            var headerRange = wsAtama.Range("A1:G1");
+            headerRange.Style.Font.Bold = true;
+            headerRange.Style.Fill.BackgroundColor = XLColor.FromHtml("#1a365d");
+            headerRange.Style.Font.FontColor = XLColor.White;
+            wsAtama.SheetView.FreezeRows(1);
+
+            int row = 2;
+            foreach (var u in personeller)
+            {
+                wsAtama.Cell(row, 1).Value = u.Fakultesi?.FakultesiAdi ?? "-";
+                wsAtama.Cell(row, 2).Value = u.Bolum?.BolumAdi ?? "-";
+                wsAtama.Cell(row, 3).Value = u.Unvan?.UnvanAdi ?? "";
+                wsAtama.Cell(row, 4).Value = $"{u.Ad} {u.Soyad}".Trim();
+                wsAtama.Cell(row, 5).Value = u.Email;
+
+                if (aktifUyelikMap.TryGetValue(u.Id, out var mevcutUye) && mevcutUye.Komisyon != null)
+                {
+                    wsAtama.Cell(row, 6).Value = BuildKomisyonExcelEtiketi(mevcutUye.Komisyon, bounds);
+                    wsAtama.Cell(row, 7).Value = mevcutUye.UyelikTuru?.TurAdi ?? "";
+                    wsAtama.Range(row, 6, row, 7).Style.Fill.BackgroundColor = XLColor.FromHtml("#ecfdf5");
+                }
+                else
+                {
+                    var varsayilanKom = komisyonlar.FirstOrDefault(k =>
+                        k.FakulteId == u.FakultesiId && !KomisyonAtddikSayilir(k, bounds))
+                        ?? komisyonlar.FirstOrDefault(k => k.FakulteId == u.FakultesiId);
+
+                    if (varsayilanKom != null)
+                        wsAtama.Cell(row, 6).Value = BuildKomisyonExcelEtiketi(varsayilanKom, bounds);
+
+                    wsAtama.Cell(row, 7).Style.Fill.BackgroundColor = XLColor.FromHtml("#fffbeb");
+                }
+
+                row++;
+            }
+
+            if (personeller.Count == 0)
+            {
+                wsAtama.Cell(2, 1).Value = "Bu fakültede kayıtlı aktif öğretim elemanı bulunamadı.";
+            }
+
+            int lastDataRow = Math.Max(2, row - 1);
+
+            wsKomisyon.Cell(1, 1).Value = "Komisyon";
+            int kRow = 2;
+            foreach (var k in komisyonlar)
+            {
+                wsKomisyon.Cell(kRow, 1).Value = BuildKomisyonExcelEtiketi(k, bounds);
+                kRow++;
+            }
+
+            wsUyelik.Cell(1, 1).Value = "Görev";
+            int uRow = 2;
+            foreach (var t in uyelikTurleri)
+            {
+                wsUyelik.Cell(uRow, 1).Value = t.TurAdi;
+                uRow++;
+            }
+
+            if (personeller.Count > 0)
+            {
+                if (komisyonlar.Count > 0)
+                {
+                    var komSource = wsKomisyon.Range(2, 1, 1 + komisyonlar.Count, 1);
+                    wsAtama.Range(2, 6, lastDataRow, 6).CreateDataValidation().List(komSource, true);
+                }
+                if (uyelikTurleri.Count > 0)
+                {
+                    var uyeSource = wsUyelik.Range(2, 1, 1 + uyelikTurleri.Count, 1);
+                    wsAtama.Range(2, 7, lastDataRow, 7).CreateDataValidation().List(uyeSource, true);
+                }
+            }
+
+            wsAtama.Range(1, 1, lastDataRow, 7).SetAutoFilter();
+            wsAtama.Columns(1, 5).AdjustToContents();
+            wsAtama.Column(6).Width = 46;
+            wsAtama.Column(7).Width = 22;
+
+            wsKomisyon.Hide();
+            wsUyelik.Hide();
+
+            var fakAdDosya = "Tum_Fakulteler";
+            if (fakulteId.HasValue && fakulteId.Value > 0)
+            {
+                var fak = await _context.Fakulteler.AsNoTracking().FirstOrDefaultAsync(f => f.Id == fakulteId.Value);
+                if (!string.IsNullOrWhiteSpace(fak?.FakultesiAdi))
+                    fakAdDosya = Regex.Replace(fak.FakultesiAdi, @"[^a-zA-Z0-9ğüşıöçĞÜŞİÖÇ]+", "_").Trim('_');
+            }
+
+            using var stream = new MemoryStream();
+            wb.SaveAs(stream);
+            return File(stream.ToArray(),
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                $"ATOSIS_Komisyon_{fakAdDosya}_{DateTime.Now:yyyyMMdd}.xlsx");
+        }
+
+        public async Task<IActionResult> OnPostSekreteryaImportKomisyonExcelAsync(IFormFile? excelFile)
+        {
+            var userId = HttpContext.Session.GetInt32("UserId");
+            if (!CurrentUserIsOversight()) return Forbid();
+
+            if (excelFile == null || excelFile.Length == 0)
+            {
+                TempData["HataMesaji"] = "Lütfen doldurulmuş bir Excel (.xlsx) dosyası seçin.";
+                return RedirectToPage();
+            }
+
+            if (!excelFile.FileName.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase))
+            {
+                TempData["HataMesaji"] = "Yalnızca .xlsx uzantılı Excel dosyaları yüklenebilir.";
+                return RedirectToPage();
+            }
+
+            if (excelFile.Length > 10 * 1024 * 1024)
+            {
+                TempData["HataMesaji"] = "Excel dosyası 10 MB boyutundan büyük olamaz.";
+                return RedirectToPage();
+            }
+
+            var komisyonlar = await _context.Komisyonlar.AsNoTracking()
+                .Include(k => k.KomisyonTur)
+                .Include(k => k.Fakultesi)
+                .Include(k => k.Bolum)
+                .Where(k => k.AktifMi)
+                .ToListAsync();
+            var bounds = BuildFakulteBolumsuzBirimTurMinMax(komisyonlar);
+
+            var komisyonByEtiket = komisyonlar
+                .GroupBy(k => BuildKomisyonExcelEtiketi(k, bounds), StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+
+            var kullanicilar = await _context.Kullanicilar.AsNoTracking()
+                .Where(u => u.Aktif)
+                .ToListAsync();
+            var kullaniciByEmail = kullanicilar
+                .Where(u => !string.IsNullOrWhiteSpace(u.Email))
+                .GroupBy(u => u.Email.Trim().ToLowerInvariant())
+                .ToDictionary(g => g.Key, g => g.First());
+
+            var uyelikTurleri = await _context.KomisyonUyelikTurleri.AsNoTracking().ToListAsync();
+            var tumMevcutUyelikler = await _context.KomisyonUyeleri.ToListAsync();
+            var tumRoller = await _context.Kullanici_Roller.ToListAsync();
+
+            int eklenen = 0;
+            int guncellenen = 0;
+            var hatalar = new List<string>();
+
+            try
+            {
+                using var ms = new MemoryStream();
+                await excelFile.CopyToAsync(ms);
+                ms.Position = 0;
+
+                using var wb = new XLWorkbook(ms);
+                var ws = wb.Worksheets.FirstOrDefault(s => s.Name.Equals("Komisyon_Atamalari", StringComparison.OrdinalIgnoreCase))
+                         ?? wb.Worksheet(1);
+
+                var tr = CultureInfo.GetCultureInfo("tr-TR");
+                var lastRow = ws.LastRowUsed()?.RowNumber() ?? 1;
+
+                for (int r = 2; r <= lastRow; r++)
+                {
+                    var adSoyad = ws.Cell(r, 4).GetString().Trim();
+                    var eposta = ws.Cell(r, 5).GetString().Trim();
+                    var komText = ws.Cell(r, 6).GetString().Trim();
+                    var gorevText = ws.Cell(r, 7).GetString().Trim();
+
+                    if (string.IsNullOrWhiteSpace(gorevText))
+                        continue;
+
+                    if (!komisyonByEtiket.TryGetValue(komText, out var kom))
+                    {
+                        hatalar.Add($"Satır {r} ({adSoyad}): Geçerli komisyon seçilmedi.");
+                        continue;
+                    }
+
+                    Kullanici? hedefKullanici = null;
+                    if (!string.IsNullOrWhiteSpace(eposta) && kullaniciByEmail.TryGetValue(eposta.ToLowerInvariant(), out var uByMail))
+                    {
+                        hedefKullanici = uByMail;
+                    }
+                    else if (!string.IsNullOrWhiteSpace(adSoyad))
+                    {
+                        var aranan = adSoyad.ToUpper(tr);
+                        hedefKullanici = kullanicilar.FirstOrDefault(u =>
+                            $"{u.Ad} {u.Soyad}".Trim().ToUpper(tr) == aranan);
+                    }
+
+                    if (hedefKullanici == null)
+                    {
+                        hatalar.Add($"Satır {r}: Personel bulunamadı ({adSoyad} / {eposta}).");
+                        continue;
+                    }
+
+                    var eslesenTur = uyelikTurleri.FirstOrDefault(t =>
+                        t.TurAdi.Equals(gorevText, StringComparison.OrdinalIgnoreCase) ||
+                        (gorevText.Contains("Başkan", StringComparison.OrdinalIgnoreCase) && t.Id == KomisyonUyelikBaskanId) ||
+                        (gorevText.Contains("Üye", StringComparison.OrdinalIgnoreCase) && t.Id == KomisyonUyelikUyeId));
+
+                    if (eslesenTur == null)
+                    {
+                        hatalar.Add($"Satır {r} ({adSoyad}): Geçerli görev seçilmedi ({gorevText}).");
+                        continue;
+                    }
+
+                    var baskaKomisyonAktifMi = tumMevcutUyelikler.Any(ku =>
+                        ku.KullaniciId == hedefKullanici.Id && ku.AktifMi && ku.KomisyonId != kom.Id);
+                    if (baskaKomisyonAktifMi)
+                    {
+                        hatalar.Add($"Satır {r}: {hedefKullanici.Ad} {hedefKullanici.Soyad} başka bir komisyonda zaten aktif görevli.");
+                        continue;
+                    }
+
+                    var ayniKomisyonKaydi = tumMevcutUyelikler.FirstOrDefault(ku =>
+                        ku.KomisyonId == kom.Id && ku.KullaniciId == hedefKullanici.Id);
+
+                    if (ayniKomisyonKaydi != null)
+                    {
+                        if (ayniKomisyonKaydi.AktifMi && ayniKomisyonKaydi.UyelikTuruId == eslesenTur.Id)
+                            continue;
+
+                        ayniKomisyonKaydi.AktifMi = true;
+                        ayniKomisyonKaydi.UyelikTuruId = eslesenTur.Id;
+                        guncellenen++;
+                    }
+                    else
+                    {
+                        var yeniKayit = new KomisyonUye
+                        {
+                            KomisyonId = kom.Id,
+                            KullaniciId = hedefKullanici.Id,
+                            UyelikTuruId = eslesenTur.Id,
+                            AktifMi = true
+                        };
+                        _context.KomisyonUyeleri.Add(yeniKayit);
+                        tumMevcutUyelikler.Add(yeniKayit);
+                        eklenen++;
+                    }
+
+                    bool atddikMi = KomisyonAtddikSayilir(kom, bounds);
+                    int atanacakRolId = atddikMi ? 4 : 3;
+                    if (!tumRoller.Any(kr => kr.KullaniciId == hedefKullanici.Id && kr.RolId == atanacakRolId))
+                    {
+                        var yeniRol = new Kullanici_Roller { KullaniciId = hedefKullanici.Id, RolId = atanacakRolId };
+                        _context.Kullanici_Roller.Add(yeniRol);
+                        tumRoller.Add(yeniRol);
+                    }
+                }
+
+                await _context.SaveChangesAsync();
+                await _logService.LogYazAsync(userId, "KOMISYON_EXCEL_IMPORT",
+                    $"Excel ile komisyon ataması yapıldı. Eklenen: {eklenen}, Güncellenen: {guncellenen}, Uyarı: {hatalar.Count}");
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Komisyon Excel yükleme hatası");
+                TempData["HataMesaji"] = "Excel dosyası okunurken hata oluştu. Lütfen sistemden indirdiğiniz şablonu kullanın.";
+                return RedirectToPage();
+            }
+
+            var ozet = $"Excel işlendi: <b>{eklenen}</b> yeni üye eklendi, <b>{guncellenen}</b> kayıt güncellendi.";
+            if (hatalar.Count > 0)
+            {
+                var ilkHatalar = string.Join("<br>", hatalar.Take(6).Select(System.Net.WebUtility.HtmlEncode));
+                if (hatalar.Count > 6) ilkHatalar += $"<br>… ve {hatalar.Count - 6} satır daha.";
+                TempData["BasariMesaji"] = $"{ozet}<br><br><small class='text-danger'><b>Atlanan Satırlar:</b><br>{ilkHatalar}</small>";
+            }
+            else
+            {
+                TempData["BasariMesaji"] = ozet;
+            }
+
+            return RedirectToPage();
+        }
+
+        
         public async Task<IActionResult> OnPostBaskanBirimUyeEkleAsync(int kullaniciId)
         {
             var userId = HttpContext.Session.GetInt32("UserId");

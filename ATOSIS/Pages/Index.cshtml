@@ -1501,6 +1501,48 @@
                     <h2>Komisyon atamaları</h2>
                     <p>Önce fakülte seçin; yalnızca o fakülteye ait komisyon kartları listelenir.</p>
                 </div>
+                <div class="card shadow-sm border-0 mb-4" style="border-left: 4px solid #1e3c72 !important;">
+                    <div class="card-body">
+                        <h6 class="fw-bold text-primary mb-1">
+                            <i class="bi bi-file-earmark-excel-fill text-success me-1"></i> Excel ile Toplu Komisyon Üyesi Atama
+                        </h6>
+                        <p class="small text-muted mb-3">
+                            Fakülte seçip Excel’i indirin; o fakültenin tüm öğretim elemanları satır satır hazır gelir. İsim aramadan yalnızca atayacağınız kişilerin sağındaki <strong>Görev Seçimi</strong> sütunundan <em>Komisyon Başkanı</em> veya <em>Komisyon Üyesi</em> seçip dosyayı yükleyin.
+                        </p>
+
+                        <form method="get" asp-page="Index" class="row g-2 align-items-end mb-3">
+                            <input type="hidden" name="handler" value="SekreteryaKomisyonSablonIndir" />
+                            <div class="col-md-8">
+                                <label class="form-label small fw-semibold mb-1">1. Fakülte Seçin (Veritabanından)</label>
+                                <select name="fakulteId" id="excelFakulteSelect" class="form-select form-select-sm">
+                                    <option value="">Tüm Fakülteler</option>
+                                    @foreach (var f in Model.Alanlar)
+                                    {
+                                        <option value="@f.Id">@f.FakultesiAdi</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <button type="submit" class="btn btn-success btn-sm w-100 fw-semibold">
+                                    <i class="bi bi-download me-1"></i> Seçilen Fakültenin Excel'ini İndir
+                                </button>
+                            </div>
+                        </form>
+
+                        <form method="post" asp-page-handler="SekreteryaImportKomisyonExcel" enctype="multipart/form-data" class="row g-2 align-items-end pt-3 border-top">
+                            @Html.AntiForgeryToken()
+                            <div class="col-md-8">
+                                <label class="form-label small fw-semibold mb-1">2. Görev Seçimi Yapılmış Excel’i Yükle</label>
+                                <input type="file" name="excelFile" class="form-control form-control-sm" accept=".xlsx" required />
+                            </div>
+                            <div class="col-md-4">
+                                <button type="submit" class="btn btn-primary btn-sm w-100 fw-semibold">
+                                    <i class="bi bi-upload me-1"></i> Excel'i Yükle ve Tabloya İşle
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
                 @{
                     var sekreteryaFakulteList = Model.SekreteryaKomisyonlari
                         .Where(k => k.Fakultesi != null && k.FakulteId.HasValue)

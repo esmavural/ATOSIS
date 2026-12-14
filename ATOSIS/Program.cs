@@ -73,6 +73,7 @@ using (var scope = app.Services.CreateScope())
     DbMigration202611Demografi.Apply(db);
     DbMigration202612PortalIletisim.Apply(db);
     ATOSIS.Data.DbMigration202613YardimciFormlar.Apply(db);
+    ATOSIS.Data.DbMigration202614FakulteKomisyonlari.Apply(db);
 }
 
 if (!app.Environment.IsDevelopment())
