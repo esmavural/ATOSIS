@@ -30,6 +30,10 @@ namespace ATOSIS.Services
     public class YoksisManager : IYoksisService
     {
         private readonly ILogger<YoksisManager> _logger;
+        public YoksisManager(ILogger<YoksisManager> logger)
+        {
+            _logger = logger;
+        }
 
         private const string BASE_URL = "https://akademik.yok.gov.tr";
 
@@ -398,7 +402,6 @@ namespace ATOSIS.Services
                 }
                 else
                 {
-                    // AcademicPointService.HesaplaYoksisSatirPuaniAsync makale puanı için "Makale" bekliyor
                     kategoriTur = "Makale";
                 }
 

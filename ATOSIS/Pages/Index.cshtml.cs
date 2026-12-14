@@ -221,14 +221,21 @@ namespace ATOSIS.Pages
         public List<Duyuru> YardimciFormlar { get; set; } = new();
         public PortalIletisim PortalIletisimBilgisi { get; set; } = new();
 
-        public List<Nitelik> AdminNitelikler { get; set; } = new();
-
         public IReadOnlyList<Fakultesi> Alanlar { get; private set; } = new List<Fakultesi>();
        
 
         public string HataMesaji { get; set; } = string.Empty;
         public List<KomisyonUye> KomisyonUyeleriListesi { get; set; } = new List<KomisyonUye>();
 
+        public IndexModel(ILogService logService, IBildirimService bildirimService, AppDbContext context, ILogger<IndexModel> logger, IWebHostEnvironment environment, IYoksisService yoksisService)
+        {
+            _logService = logService;
+            _bildirimService = bildirimService;
+            _context = context;
+            _logger = logger;
+            _environment = environment;
+            _yoksisService = yoksisService;
+        }
         private async Task LoadSurecTakvimiAsync(int? donemId = null)
         {
             TumDonemler = await _context.AkademikDonemler.OrderByDescending(d => d.Id).ToListAsync();
@@ -2684,8 +2691,7 @@ namespace ATOSIS.Pages
                     ReddedilenBasvuru = BasvuruListesi.Count(x => x.DurumId == 4 && IsAtddikNihai(x)),
                     RevizeBasvuru = BasvuruListesi.Count(x => x.DurumId == 5),
                     BekleyenBasvuru = BasvuruListesi.Count(x => x.DurumId == 2 || x.DurumId == 6),
-                    ItirazSayisi = BasvuruListesi.Count(x => x.DurumId == 7),
-                    HesaplananPuan = "-"
+                    ItirazSayisi = BasvuruListesi.Count(x => x.DurumId == 7)
                 };
             }
             else if (IsAtddikRole) 
@@ -2699,8 +2705,7 @@ namespace ATOSIS.Pages
                     RevizeBasvuru = BasvuruListesi.Count(x => x.DurumId == 5),
                     BekleyenBasvuru = BasvuruListesi.Count(x => x.DurumId == 1 || x.DurumId == 2),
 
-                    ItirazSayisi = BasvuruListesi.Count(x => x.DurumId == 7),
-                    HesaplananPuan = "-"
+                    ItirazSayisi = BasvuruListesi.Count(x => x.DurumId == 7)
                 };
             }
             else if (IsKomisyonRole) 
@@ -2713,8 +2718,7 @@ namespace ATOSIS.Pages
                     ReddedilenBasvuru = 0,
                     RevizeBasvuru = BasvuruListesi.Count(x => x.DurumId == 5),
                     BekleyenBasvuru = BasvuruListesi.Count(x => x.DurumId == 2),
-                    ItirazSayisi = BasvuruListesi.Count(x => x.DurumId == 7),
-                    HesaplananPuan = "-"
+                    ItirazSayisi = BasvuruListesi.Count(x => x.DurumId == 7)
                 };
             }
             else 
@@ -2731,8 +2735,7 @@ namespace ATOSIS.Pages
              x.DurumId == 2 ||
              x.DurumId == 6 ||
              x.DurumId == 7),
-                    ItirazSayisi = 0,
-                    HesaplananPuan = "-"
+                    ItirazSayisi = 0
                 };
             }
 

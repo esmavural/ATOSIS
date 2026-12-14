@@ -9,7 +9,7 @@ namespace ATOSIS.Models
         public int Id { get; set; }
         public int? KullaniciId { get; set; } // İşlemi yapan kişi
         public string Islem { get; set; }     // Örn: BASVURU_OLUSTURMA, KATSAYI_GUNCELLEME
-        public string Detay { get; set; }     // Örn: "Mehmet Oz, Doçent katsayısını 0.8'den 0.9'a güncelledi"
+        public string Detay { get; set; }     
         public string? TabloAdi { get; set; } // Hangi tablo etkilendi?
         public int? KayitId { get; set; }      // Etkilenen satırın ID'si
         public DateTime Tarih { get; set; }

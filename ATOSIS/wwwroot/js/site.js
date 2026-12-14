@@ -497,6 +497,9 @@ function initializeIndexPage(config) {
     const saved = localStorage.getItem('atosis_last_view');
 
     const komisyonViewsSekreterya = ['dashboard', 'incoming-apps', 'secretariat-commission-decisions', 'help', 'all-users', 'secretariat-commissions', 'process-calendar'];
+    const komisyonViewsAdmin = [...komisyonViewsSekreterya];
+    const komisyonViewsFull = ['dashboard', 'incoming-apps', 'commission-decisions', 'help', 'all-users', 'secretariat-commissions', 'secretariat-commission-decisions', 'process-calendar', 'baskan-birim-uyeler'];
+    const standartViews = ['dashboard', 'new-application', 'user-applications', 'help'];
 
     const allowedViews = isAdminRole ? komisyonViewsAdmin
         : isSekreteryaRole ? komisyonViewsSekreterya
@@ -1404,131 +1407,6 @@ function renderUserFilesWithNotes(files, containerId, canDelete = false, isItemB
     });
 }
 
-
-function updateActivityVisibility(titleSelect, fieldSelect, activitySection) {
-    const show = titleSelect.value && fieldSelect.value;
-    activitySection.style.display = show ? "flex" : "none";
-}
-
-// Select Doldurma Yardımcısı
-function populateSelect(selectEl, items, placeholderText, getValue = (item) => item.id, getText = (item) => item.ad) {
-    if (!selectEl) return;
-
-    selectEl.innerHTML = "";
-    const placeholder = document.createElement("option");
-    placeholder.value = "";
-    placeholder.textContent = placeholderText;
-    placeholder.selected = true;
-    placeholder.disabled = true;
-    selectEl.appendChild(placeholder);
-
-    if (!items || items.length === 0) { selectEl.disabled = true; return; }
-    selectEl.disabled = false;
-
-    items.forEach(item => {
-        const option = document.createElement("option");
-        option.value = getValue(item);
-        option.textContent = getText(item);
-        if (Object.prototype.hasOwnProperty.call(item, "requiresQClass")) option.dataset.requiresQ = item.requiresQClass;
-        selectEl.appendChild(option);
-    });
-}
-
-// Dergi İndeksi Değişikliği
-function handleJournalIndexChange(selectEl, qSection, qSelect, makaleLookups) {
-    if (!selectEl || !qSection || !qSelect) return;
-
-    const selectedId = parseInt(selectEl.value, 10);
-    const selectedIndeks = (makaleLookups?.indeksler || []).find(i => i.id === selectedId);
-    const requiresQ = selectedIndeks?.requiresQClass === true;
-
-    if (!selectedIndeks) {
-        qSection.style.display = "none";
-        qSelect.innerHTML = `<option value="">Q sınıfı seçiniz</option>`;
-        qSelect.disabled = true;
-        return;
-    }
-
-    if (requiresQ) {
-        qSection.style.display = "block";
-        const qOptions = (makaleLookups?.qSiniflari && makaleLookups.qSiniflari[selectedId]) || [];
-        populateSelect(qSelect, qOptions, "Seçiniz...", (item) => item.id, (item) => item.ad);
-        qSelect.disabled = false;
-    } else {
-        qSection.style.display = "none";
-        qSelect.innerHTML = `<option value="">Q sınıfı gerekmiyor</option>`;
-        qSelect.disabled = true;
-    }
-}
-
-// Makale Selectlerini Başlat
-function initializeMakaleSelects(makaleLookups) {
-    if (!makaleLookups) return;
-
-    const journalSelect = document.getElementById("journalIndex");
-    const qSection = document.getElementById("qClassSection");
-    const qSelect = document.getElementById("qClass");
-    const scopeSelect = document.getElementById("scope");
-
-    populateSelect(journalSelect, makaleLookups.indeksler || [], "Seçiniz...");
-    populateSelect(scopeSelect, makaleLookups.nitelikler || [], "Seçiniz...", (item) => item.id, (item) => item.ad);
-
-    journalSelect?.addEventListener("change", () => handleJournalIndexChange(journalSelect, qSection, qSelect, makaleLookups));
-}
-
-// Makale Payload Oluştur
-function buildMakalePayload() {
-    const publicationYear = parseInt(document.getElementById("publicationYear")?.value, 10);
-    const indeksId = parseInt(document.getElementById("journalIndex")?.value, 10);
-    const Id = parseInt(document.getElementById("scope")?.value, 10);
-    const yazarSayisi = parseInt(document.getElementById("authorCount")?.value, 10);
-    const yazarSirasi = parseInt(document.getElementById("authorOrder")?.value, 10);
-    const unvanId = parseInt(document.getElementById("title")?.value, 10);
-    const qSelect = document.getElementById("qClass");
-    const qSinifiRaw = qSelect ? parseInt(qSelect.value, 10) : NaN;
-
-    if ([publicationYear, indeksId, Id, yazarSayisi, yazarSirasi, unvanId].some(Number.isNaN)) return null;
-
-    return {
-        faaliyetTuru: "yayin",
-        indeksId,
-        qSinifiId: Number.isNaN(qSinifiRaw) ? null : qSinifiRaw,
-        Id,
-        yayinYili: publicationYear,
-        yazarSayisi,
-        yazarSirasi,
-        unvanId
-    };
-}
-
-// Sonuç Gösterme
-function showResult(valueText, detailsHtml, isTechnicalError = false, isWarning = false) {
-    const resultBox = document.getElementById("resultBox");
-    const resultValue = document.getElementById("resultValue");
-    const resultDetails = document.getElementById("resultDetails");
-
-    resultBox.classList.remove("error", "warning-red");
-
-    const titleEl = document.querySelector(".result-box .result-title");
-    const valueEl = document.querySelector(".result-box .result-value");
-
-    if (isTechnicalError) {
-        resultBox.classList.add("error");
-        if (titleEl) titleEl.style.display = "none";
-        if (valueEl) valueEl.style.display = "none";
-        resultDetails.innerHTML = detailsHtml;
-    } else {
-        if (titleEl) titleEl.style.display = "block";
-        if (valueEl) valueEl.style.display = "block";
-        if (isWarning) resultBox.classList.add("warning-red");
-        resultValue.textContent = valueText;
-        resultDetails.innerHTML = detailsHtml;
-    }
-
-    resultBox.style.display = "block";
-    resultBox.classList.add("show");
-    resultBox.scrollIntoView({ behavior: "smooth" });
-}
 
 function updateAtddikPuan() {
     if (window.isAtddik && !window.isAtddikTakvimAcik && !window.isItirazTakvimAcik) {
