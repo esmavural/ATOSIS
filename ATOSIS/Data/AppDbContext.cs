@@ -13,24 +13,7 @@ namespace ATOSIS.Data
         public DbSet<Fakultesi> Fakulteler { get; set; }
         public DbSet<Bolum> Bolumler { get; set; }
 
-        // --- FAALİYET YAPISI ---
-        public DbSet<Faaliyet> Faaliyetler { get; set; }
-        public DbSet<FaaliyetKategori> FaaliyetKategorileri { get; set; }
-        public DbSet<FaaliyetTur> FaaliyetTurleri { get; set; }
-        public DbSet<Nitelik> Nitelikler { get; set; }
-
         public DbSet<BasvuruDegerlendirmeNotu> BasvuruDegerlendirmeNotlari { get; set; }
-
-        // --- FAALİYET DETAY TABLOLARI ---
-        public DbSet<Makale> Makaleler { get; set; }
-        public DbSet<Kitap> Kitaplar { get; set; }
-        public DbSet<DergiEditorlugu> DergiEditorlukleri { get; set; }
-        public DbSet<SesGoruntuKaydi> SesGoruntuKayitlari { get; set; }
-
-        // --- İNDEKS VE PUANLAMA ---
-        public DbSet<Indeks> Indeksler { get; set; }
-        public DbSet<QSinifi> QSiniflari { get; set; }
-        public DbSet<IndeksKatsayi> IndeksKatsayilari { get; set; }
 
         // --- ROL VE YETKİLENDİRME ---
         public DbSet<Rol> Roller { get; set; }
@@ -142,78 +125,8 @@ namespace ATOSIS.Data
                 .OnDelete(DeleteBehavior.Cascade);
 
             // ==========================================
-            // FAALİYET YAPISI VE TÜRLERİ
-            // ==========================================
-            modelBuilder.Entity<FaaliyetTur>()
-                .HasOne(ft => ft.FaaliyetKategori)
-                .WithMany()
-                .HasForeignKey(ft => ft.KategoriId)
-                .OnDelete(DeleteBehavior.Cascade);
-
-            modelBuilder.Entity<Faaliyet>()
-                .HasOne(f => f.FaaliyetKategori)
-                .WithMany()
-                .HasForeignKey(f => f.FaaliyetKategorileriId)
-                .OnDelete(DeleteBehavior.Restrict);
-
-            modelBuilder.Entity<Faaliyet>()
-                .HasOne(f => f.FaaliyetTur)
-                .WithMany()
-                .HasForeignKey(f => f.FaaliyetTurleriId)
-                .OnDelete(DeleteBehavior.Restrict);
-
-            modelBuilder.Entity<Faaliyet>()
-                .HasOne(f => f.Nitelik)
-                .WithMany()
-                .HasForeignKey(f => f.NitelikId)
-                .OnDelete(DeleteBehavior.SetNull);
-
-            modelBuilder.Entity<Makale>()
-                .HasOne(m => m.Faaliyet)
-                .WithMany()
-                .HasForeignKey(m => m.FaaliyetlerId)
-                .OnDelete(DeleteBehavior.Cascade);
-
-            modelBuilder.Entity<Kitap>()
-                .HasOne(k => k.Faaliyet)
-                .WithMany()
-                .HasForeignKey(k => k.FaaliyetlerId)
-                .OnDelete(DeleteBehavior.Cascade);
-
-            modelBuilder.Entity<DergiEditorlugu>()
-                .HasOne(d => d.Faaliyet)
-                .WithMany()
-                .HasForeignKey(d => d.FaaliyetlerId)
-                .OnDelete(DeleteBehavior.Cascade);
-
-            modelBuilder.Entity<SesGoruntuKaydi>()
-                .HasOne(s => s.Faaliyet)
-                .WithMany()
-                .HasForeignKey(s => s.FaaliyetlerId)
-                .OnDelete(DeleteBehavior.Cascade);
-
-            // ==========================================
             // İNDEKS VE KATSAYILAR
             // ==========================================
-            modelBuilder.Entity<QSinifi>()
-                .HasOne(q => q.Indeks)
-                .WithMany(i => i.QSiniflari)
-                .HasForeignKey(q => q.IndeksId)
-                .OnDelete(DeleteBehavior.Cascade);
-
-            modelBuilder.Entity<IndeksKatsayi>()
-                .HasOne(ik => ik.Indeks)
-                .WithMany(i => i.IndeksKatsayilari)
-                .HasForeignKey(ik => ik.IndeksId)
-                .OnDelete(DeleteBehavior.Cascade);
-
-            modelBuilder.Entity<Indeks>()
-                .HasIndex(i => i.IndeksAdi)
-                .IsUnique();
-
-            modelBuilder.Entity<Nitelik>()
-                .HasIndex(n => n.NitelikAdi)
-                .IsUnique();
 
             modelBuilder.Entity<YoksisAktarimKaydi>()
                 .HasOne(x => x.Kullanici)
@@ -319,23 +232,6 @@ namespace ATOSIS.Data
                 .HasForeignKey(x => x.KullaniciId)
                 .OnDelete(DeleteBehavior.Cascade);
 
-            // 1. ÜNVANLAR (Seed Data)
-            modelBuilder.Entity<Unvan>().HasData(
-                new Unvan { Id = 1, UnvanAdi = "Profesör Dr.", Katsayi = 1.50m },
-                new Unvan { Id = 2, UnvanAdi = "Doçent Dr.", Katsayi = 1.30m },
-                new Unvan { Id = 3, UnvanAdi = "Doktor Öğretim Üyesi", Katsayi = 1.20m },
-                new Unvan { Id = 4, UnvanAdi = "Araştırma Görevlisi Dr.", Katsayi = 1.10m },
-                new Unvan { Id = 5, UnvanAdi = "Araştırma Görevlisi", Katsayi = 1.00m },
-                new Unvan { Id = 6, UnvanAdi = "Öğretim Görevlisi Dr.", Katsayi = 1.10m },
-                new Unvan { Id = 7, UnvanAdi = "Öğretim Görevlisi", Katsayi = 1.00m },
-                new Unvan { Id = 8, UnvanAdi = "Sekreterya", Katsayi = 0.00m }
-            );
-
-            // 2. NİTELİKLER
-            modelBuilder.Entity<Nitelik>().HasData(
-                new Nitelik { Id = 1, NitelikAdi = "Uluslararası", Katsayi = 1.00m },
-                new Nitelik { Id = 2, NitelikAdi = "Ulusal", Katsayi = 0.50m }
-            );
 
             // 3. FAKÜLTELER
             modelBuilder.Entity<Fakultesi>().HasData(
@@ -358,23 +254,6 @@ namespace ATOSIS.Data
                 new Bolum { Id = 3, BolumAdi = "Matematik", FakultesiId = 2 }
             );
 
-            // 5. İNDEKSLER
-            modelBuilder.Entity<Indeks>().HasData(
-                new Indeks { Id = 1, IndeksAdi = "SCI" },
-                new Indeks { Id = 2, IndeksAdi = "SSCI" },
-                new Indeks { Id = 3, IndeksAdi = "AHCI" },
-                new Indeks { Id = 4, IndeksAdi = "ULAKBİM" },
-                new Indeks { Id = 5, IndeksAdi = "Alan Indeksi" },
-                new Indeks { Id = 6, IndeksAdi = "Diger" }
-            );
-
-            // 6. Q SINIFLARI (SCI için örnek)
-            modelBuilder.Entity<QSinifi>().HasData(
-                new QSinifi { Id = 1, IndeksId = 1, QSinifiAdi = "Q1", Katsayi = 1.0m },
-                new QSinifi { Id = 2, IndeksId = 1, QSinifiAdi = "Q2", Katsayi = 0.8m },
-                new QSinifi { Id = 3, IndeksId = 1, QSinifiAdi = "Q3", Katsayi = 0.6m },
-                new QSinifi { Id = 4, IndeksId = 1, QSinifiAdi = "Q4", Katsayi = 0.4m }
-            );
 
             // 7. ROLLER
             modelBuilder.Entity<Rol>().HasData(

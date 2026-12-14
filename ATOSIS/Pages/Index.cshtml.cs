@@ -25,7 +25,6 @@ namespace ATOSIS.Pages
     public class IndexModel : PageModel
     {
         private readonly ILogService _logService;
-        private readonly IAcademicPointService _academicPointService;
         private readonly IBildirimService _bildirimService;
         private readonly AppDbContext _context;
         private readonly ILogger<IndexModel> _logger;
@@ -222,33 +221,14 @@ namespace ATOSIS.Pages
         public List<Duyuru> YardimciFormlar { get; set; } = new();
         public PortalIletisim PortalIletisimBilgisi { get; set; } = new();
 
-        /// <summary>Admin paneli: Q1–Q4 katsayıları (SCI/SSCI/AHCI).</summary>
-        public List<AdminQSinifiRowDto> AdminQSinifSatirlari { get; set; } = new();
-        /// <summary>Admin paneli: ULAKBİM, Alan İndeksi, Diğer vb. indeks katsayıları.</summary>
-        public List<AdminIndeksKatsayiRowDto> AdminIndeksKatsayiSatirlari { get; set; } = new();
         public List<Nitelik> AdminNitelikler { get; set; } = new();
-        public List<FaaliyetKategori> AdminFaaliyetKategorileri { get; set; } = new();
 
-        public IReadOnlyList<Unvan> Unvanlar { get; private set; } = new List<Unvan>();
         public IReadOnlyList<Fakultesi> Alanlar { get; private set; } = new List<Fakultesi>();
-        public string MakaleLookupJson { get; private set; } = "null";
-
-        [BindProperty]
-        public int GirilenYil { get; set; }
+       
 
         public string HataMesaji { get; set; } = string.Empty;
         public List<KomisyonUye> KomisyonUyeleriListesi { get; set; } = new List<KomisyonUye>();
 
-        public IndexModel(IAcademicPointService academicPointService, IBildirimService bildirimService, AppDbContext context, ILogger<IndexModel> logger, IWebHostEnvironment environment, IYoksisService yoksisService, ILogService logService)
-        {
-            _academicPointService = academicPointService;
-            _bildirimService = bildirimService;
-            _context = context;
-            _logger = logger;
-            _environment = environment;
-            _yoksisService = yoksisService;
-            _logService = logService;
-        }
         private async Task LoadSurecTakvimiAsync(int? donemId = null)
         {
             TumDonemler = await _context.AkademikDonemler.OrderByDescending(d => d.Id).ToListAsync();
@@ -435,11 +415,7 @@ namespace ATOSIS.Pages
 
             if (selectedRolId.HasValue) ViewData["SeciliRolId"] = selectedRolId.Value;
 
-            Unvanlar = await _context.Unvanlar.AsNoTracking().OrderBy(u => u.UnvanAdi).ToListAsync();
             Alanlar = await _context.Fakulteler.AsNoTracking().OrderBy(f => f.FakultesiAdi).ToListAsync();
-
-            var lookups = await _academicPointService.GetMakaleLookupsAsync();
-            MakaleLookupJson = JsonSerializer.Serialize(lookups, _jsonOptions);
 
             AktifDonem = await _context.AkademikDonemler.FirstOrDefaultAsync(d => d.AktifMi)
 
@@ -489,7 +465,6 @@ namespace ATOSIS.Pages
             await LoadSekreteryaFakulteKararPanosuAsync();
             if (IsAdminRole)
             {
-                await LoadAdminKatsayiPanelAsync();
                 await LoadAdminSekreteryaAtamaListesiAsync();
             }
 
@@ -1224,111 +1199,6 @@ namespace ATOSIS.Pages
                 .ToListAsync();
         }
 
-        private async Task LoadAdminKatsayiPanelAsync()
-        {
-            var qRows = await _context.QSiniflari.AsNoTracking()
-                .Include(q => q.Indeks)
-                .OrderBy(q => q.IndeksId)
-                .ThenBy(q => q.QSinifiAdi)
-                .ToListAsync();
-            AdminQSinifSatirlari = qRows.Select(q => new AdminQSinifiRowDto
-            {
-                Id = q.Id,
-                IndeksAdi = q.Indeks?.IndeksAdi ?? "",
-                QSinifi = q.QSinifiAdi ?? "",
-                Katsayi = q.Katsayi
-            }).ToList();
-
-            var ikRows = await _context.IndeksKatsayilari.AsNoTracking()
-                .Include(ik => ik.Indeks)
-                .OrderBy(ik => ik.IndeksId)
-                .ToListAsync();
-            AdminIndeksKatsayiSatirlari = ikRows.Select(ik => new AdminIndeksKatsayiRowDto
-            {
-                Id = ik.Id,
-                IndeksAdi = ik.Indeks?.IndeksAdi ?? "",
-                Katsayi = ik.Katsayi
-            }).ToList();
-
-            AdminNitelikler = await _context.Nitelikler.AsNoTracking().OrderBy(n => n.NitelikAdi).ToListAsync();
-            AdminFaaliyetKategorileri = await _context.FaaliyetKategorileri.AsNoTracking().OrderBy(f => f.KategoriAdi).ToListAsync();
-        }
-
-        public async Task<IActionResult> OnPostAdminUpdateUnvanKatsayiAsync(int id, string katsayi)
-        {
-            var userId = HttpContext.Session.GetInt32("UserId");
-
-            if (!CurrentUserIsAdmin()) return Forbid();
-            if (!TryParseDecimalFlexible(katsayi, out var v)) return RedirectToPage();
-            var row = await _context.Unvanlar.FindAsync(id);
-            if (row != null)
-            {
-                row.Katsayi = Math.Round(v, 2, MidpointRounding.AwayFromZero);
-                await _context.SaveChangesAsync();
-                await _logService.LogYazAsync(userId, "ADMIN_KATSAYI_GUNCELLEME", $"Unvan ID:{id} katsayısı {katsayi} yapıldı.", "Unvanlar", id);
-            }
-            return RedirectToPage();
-        }
-
-        public async Task<IActionResult> OnPostAdminUpdateNitelikKatsayiAsync(int id, string katsayi)
-        {
-            var userId = HttpContext.Session.GetInt32("UserId");
-            if (!CurrentUserIsAdmin()) return Forbid();
-            if (!TryParseDecimalFlexible(katsayi, out var v)) return RedirectToPage();
-            var row = await _context.Nitelikler.FindAsync(id);
-            if (row != null)
-            {
-                row.Katsayi = Math.Round(v, 2, MidpointRounding.AwayFromZero);
-                await _context.SaveChangesAsync();
-                await _logService.LogYazAsync(userId, "ADMIN_KATSAYI_GUNCELLEME", $"Nitelik ID:{id} katsayısı {katsayi} yapıldı.", "Nitelikler", id);
-            }
-            return RedirectToPage();
-        }
-
-        public async Task<IActionResult> OnPostAdminUpdateQSinifiKatsayiAsync(int id, string katsayi)
-        {
-            var userId = HttpContext.Session.GetInt32("UserId");
-            if (!CurrentUserIsAdmin()) return Forbid();
-            if (!TryParseDecimalFlexible(katsayi, out var v)) return RedirectToPage();
-            var row = await _context.QSiniflari.FindAsync(id);
-            if (row != null)
-            {
-                row.Katsayi = Math.Round(v, 2, MidpointRounding.AwayFromZero);
-                await _context.SaveChangesAsync();
-                await _logService.LogYazAsync(userId, "ADMIN_KATSAYI_GUNCELLEME", $"Q Sınıfı ID:{id} yeni katsayı: {katsayi}", "QSiniflari", id);
-            }
-            return RedirectToPage();
-        }
-
-        public async Task<IActionResult> OnPostAdminUpdateIndeksKatsayiAsync(int id, string katsayi)
-        {
-            var userId = HttpContext.Session.GetInt32("UserId");
-            if (!CurrentUserIsAdmin()) return Forbid();
-            if (!TryParseDecimalFlexible(katsayi, out var v)) return RedirectToPage();
-            var row = await _context.IndeksKatsayilari.FindAsync(id);
-            if (row != null)
-            {
-                row.Katsayi = Math.Round(v, 2, MidpointRounding.AwayFromZero);
-                await _context.SaveChangesAsync();
-                await _logService.LogYazAsync(userId, "ADMIN_KATSAYI_GUNCELLEME", $"İndeks ID:{id} yeni katsayı: {katsayi}", "IndeksKatsayilari", id);
-            }
-            return RedirectToPage();
-        }
-
-        public async Task<IActionResult> OnPostAdminUpdateFaaliyetKategoriMaksAsync(int id, string maksimumPuan)
-        {
-            var userId = HttpContext.Session.GetInt32("UserId");
-            if (!CurrentUserIsAdmin()) return Forbid();
-            if (!TryParseDecimalFlexible(maksimumPuan, out var v)) return RedirectToPage();
-            var row = await _context.FaaliyetKategorileri.FindAsync(id);
-            if (row != null)
-            {
-                row.MaksimumPuan = Math.Round(v, 2, MidpointRounding.AwayFromZero);
-                await _context.SaveChangesAsync();
-                await _logService.LogYazAsync(userId, "ADMIN_KATSAYI_GUNCELLEME", $"Faaliyet Kategori ID:{id} için yeni tavan puan: {maksimumPuan}", "FaaliyetKategorileri", id);
-            }
-            return RedirectToPage();
-        }
 
         public async Task<IActionResult> OnPostAdminAssignSekreteryaRolAsync(int kullaniciId)
         {
@@ -4019,13 +3889,6 @@ namespace ATOSIS.Pages
             return new JsonResult(new { success = true });
         }
 
-        public async Task<IActionResult> OnPostMakaleCalculateAsync([FromBody] MakaleCalculationRequest request)
-        {
-            if (!ModelState.IsValid) return BadRequest(new { Success = false, Message = "Eksik bilgi." });
-            var result = await _academicPointService.HesaplaMakaleAsync(request);
-            if (!result.Success) return BadRequest(result);
-            return new JsonResult(result);
-        }
         public async Task<IActionResult> OnPostUpdateAtddikReviewAsync(int basvuruId, string onayPuan, string? genelNot = null)
         {
             genelNot = (genelNot ?? "").Trim();
@@ -4069,7 +3932,6 @@ namespace ATOSIS.Pages
             await _logService.LogYazAsync(userId, "ATDDIK_PUAN_REVIZE", logMesaj, "Basvurular", basvuruId); // ✅ DÜZELTME 3: logMesaj kullanıldı
             return new JsonResult(new { success = true });
         }
-        public class InputModel { public int FaaliyetId { get; set; } public int IndeksId { get; set; } public int? QSinifiId { get; set; } public int Id { get; set; } public int YazarSayisi { get; set; } = 1; public int YazarSirasi { get; set; } = 1; }
         public class RolDto { public int RolId { get; set; } public string RolAdi { get; set; } }
         public class SwitchRoleRequest { public int RolId { get; set; } }
         public class DashboardStatsDto
@@ -4079,7 +3941,6 @@ namespace ATOSIS.Pages
             public int OnaylananBasvuru { get; set; }
             public int ReddedilenBasvuru { get; set; }
             public int RevizeBasvuru { get; set; }
-            public string HesaplananPuan { get; set; }
             public int YeniBasvuruSayisi { get; set; }
 
             public int ItirazSayisi { get; set; }
@@ -4122,21 +3983,6 @@ namespace ATOSIS.Pages
             public string RollerMetni { get; set; } = "";
             public bool SekreteryaRoluVar { get; set; }
             public bool BasvuruYapmisMi { get; set; }
-        }
-
-        public class AdminQSinifiRowDto
-        {
-            public int Id { get; set; }
-            public string IndeksAdi { get; set; } = "";
-            public string QSinifi { get; set; } = "";
-            public decimal Katsayi { get; set; }
-        }
-
-        public class AdminIndeksKatsayiRowDto
-        {
-            public int Id { get; set; }
-            public string IndeksAdi { get; set; } = "";
-            public decimal Katsayi { get; set; }
         }
 
         public class DonemMiniDto

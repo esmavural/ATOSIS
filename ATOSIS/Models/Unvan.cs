@@ -14,8 +14,6 @@ namespace ATOSIS.Models
         [Column("UnvanAdi")]
         public string UnvanAdi { get; set; } = string.Empty;
 
-        [Required]
-        [Column(TypeName = "DECIMAL(3,2)")]
-        public decimal Katsayi { get; set; }
+        
     }
 }

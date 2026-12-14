@@ -311,20 +311,7 @@ body {
     margin-bottom: 20px;
 }
 
-.info-box {
-    background-color: #eff6ff;
-    color: var(--primary-color);
-    border: 1px solid #dbeafe;
-    border-radius: 10px;
-    padding: 12px 15px;
-    text-align: left;
-    margin-bottom: 18px;
-    font-size: 14px;
-}
 
-.calculator-card .info-box {
-    text-align: left;
-}
 
 .success-message {
     color: var(--text-muted);
@@ -851,7 +838,7 @@ body.sidebar-closed .main-content {
     }
 
 /* Kartlar */
-.calculator-card, .dashboard-card {
+.dashboard-card {
     background: white;
     border-radius: 14px;
     border: 1px solid var(--surface-border);
@@ -860,14 +847,7 @@ body.sidebar-closed .main-content {
     margin-bottom: 24px;
 }
 
-.calculator-title {
-    color: var(--primary-color);
-    font-size: 20px;
-    font-weight: 700;
-    margin-bottom: 20px;
-    padding-bottom: 14px;
-    border-bottom: 2px solid #e2e8f0;
-}
+
 
 .form-section {
     margin-bottom: 25px;

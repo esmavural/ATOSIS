@@ -446,7 +446,6 @@ function validatePdfFile(input) {
 function initializeIndexPage(config) {
     const {
         switchRoleUrl,
-        makaleCalcUrl,
         isKomisyon,
         isAtddik,
         hasError,
@@ -492,21 +491,12 @@ function initializeIndexPage(config) {
     // ROL SEÇİCİ VE HESAPLAMA MOTORU
     initializeRoleSelector(switchRoleUrl, antiForgeryToken);
 
-    try {
-        const makaleLookups = getMakaleLookups();
-        if (document.getElementById('calculatorForm')) {
-            initializeCalculatorForm(makaleCalcUrl, antiForgeryToken, makaleLookups);
-        }
-    } catch (e) { console.error("Hesaplama motoru başlatılamadı:", e); }
 
     // GÖRÜNÜM (VIEW) MANTIĞI
     let initialView = 'dashboard';
     const saved = localStorage.getItem('atosis_last_view');
 
     const komisyonViewsSekreterya = ['dashboard', 'incoming-apps', 'secretariat-commission-decisions', 'help', 'all-users', 'secretariat-commissions', 'process-calendar'];
-    const komisyonViewsAdmin = [...komisyonViewsSekreterya, 'admin-panel'];
-    const komisyonViewsFull = ['dashboard', 'incoming-apps', 'commission-decisions', 'help', 'all-users', 'secretariat-commissions', 'secretariat-commission-decisions', 'process-calendar', 'baskan-birim-uyeler', 'admin-panel'];
-    const standartViews = ['dashboard', 'new-application', 'user-applications', 'calculator', 'help'];
 
     const allowedViews = isAdminRole ? komisyonViewsAdmin
         : isSekreteryaRole ? komisyonViewsSekreterya
@@ -1415,12 +1405,6 @@ function renderUserFilesWithNotes(files, containerId, canDelete = false, isItemB
 }
 
 
-function getMakaleLookups() {
-    const el = document.getElementById("makaleLookupData");
-    if (!el) return null;
-    try { return JSON.parse(el.textContent || "null"); } catch (error) { return null; }
-}
-
 function updateActivityVisibility(titleSelect, fieldSelect, activitySection) {
     const show = titleSelect.value && fieldSelect.value;
     activitySection.style.display = show ? "flex" : "none";
@@ -1546,86 +1530,6 @@ function showResult(valueText, detailsHtml, isTechnicalError = false, isWarning 
     resultBox.scrollIntoView({ behavior: "smooth" });
 }
 
-
-function initializeCalculatorForm(makaleCalcUrl, antiForgeryToken, makaleLookups) {
-    const titleSelect = document.getElementById("title");
-    const fieldSelect = document.getElementById("field");
-    const activityType = document.getElementById("activityType");
-    const yayinAlt = document.getElementById("yayinAltSection");
-    const activitySection = document.getElementById("activitySection");
-
-    if (!titleSelect || !fieldSelect || !activityType) return;
-
-    titleSelect.addEventListener("change", () => updateActivityVisibility(titleSelect, fieldSelect, activitySection));
-    fieldSelect.addEventListener("change", () => updateActivityVisibility(titleSelect, fieldSelect, activitySection));
-
-    activityType.addEventListener("change", function () {
-        const isYayin = this.value === "yayin";
-        yayinAlt.style.display = isYayin ? "flex" : "none";
-        if (!isYayin) {
-            document.getElementById("yayinSubType").value = "";
-            document.getElementById("dynamicParams").innerHTML = "";
-        }
-    });
-
-    document.getElementById("yayinSubType").addEventListener("change", function () {
-        const container = document.getElementById("dynamicParams");
-        container.innerHTML = "";
-        const val = this.value;
-        const commonYearInput = `<div class="d-flex flex-column gap-2"><input type="number" id="publicationYear" name="GirilenYil" class="form-control" placeholder="Örn: 2023" min="1990" max="${new Date().getFullYear()}" required></div>`;
-
-        if (val === "makale") {
-            container.innerHTML = `
-                <div class="row g-3 mt-2">
-                    <div class="col-md-3"><label for="publicationYear" class="form-label">Yayın Yılı</label>${commonYearInput}</div>
-                    <div class="col-md-3"><label class="form-label">Dergi İndeksi</label><select id="journalIndex" class="form-select"><option value="">Yükleniyor...</option></select></div>
-                    <div class="col-md-3" id="qClassSection" style="display:none;"><label class="form-label">Q Sınıfı</label><select id="qClass" class="form-select"><option value="">Q sınıfı seçiniz</option></select></div>
-                    <div class="col-md-3"><label class="form-label">Niteliği</label><select id="scope" class="form-select"><option value="">Yükleniyor...</option></select></div>
-                    <div class="col-md-3"><label class="form-label">Yazar Sayısı</label><input type="number" id="authorCount" class="form-control" placeholder="Örn: 3" min="1"></div>
-                    <div class="col-md-3"><label class="form-label">Yazar Sırası</label><input type="number" id="authorOrder" class="form-control" placeholder="Örn: 1" min="1"></div>
-                </div>`;
-
-            initializeMakaleSelects(makaleLookups);
-        }
-    });
-
-    const form = document.getElementById("calculatorForm");
-    form.addEventListener("submit", async function (e) {
-        e.preventDefault();
-
-        const payload = buildMakalePayload();
-        if (!payload) {
-            showResult("", "Lütfen makale ile ilgili tüm alanları eksiksiz doldurun.", true, false);
-            return;
-        }
-
-        try {
-            const headers = { "Content-Type": "application/json" };
-            if (antiForgeryToken) headers["RequestVerificationToken"] = antiForgeryToken;
-
-            const response = await fetch(makaleCalcUrl, { method: "POST", headers, body: JSON.stringify(payload) });
-            const data = await response.json();
-
-            if (!response.ok || !data?.success) {
-                showResult("-", data?.message ?? "Hata", true, false);
-                return;
-            }
-
-            const katkiYuzdesi = data.katkiOrani ? (data.katkiOrani * 100).toFixed(2) : "0.00";
-            const durumText = data.basvurabilir ? "Başvurabilir" : "Başvuramaz";
-
-            showResult(
-                Number(data.puan || 0).toFixed(2),
-                `<strong>Temel Puan:</strong> ${data.temelPuan ?? "-"}<br><strong>Katkı Oranı:</strong> ${katkiYuzdesi}%<br><strong>Başvuru Durumu:</strong> ${durumText}<br>`,
-                false,
-                !data.basvurabilir
-            );
-        } catch (error) {
-            console.error("Hata:", error);
-            showResult("-", "Sunucu hatası.", true, false);
-        }
-    });
-}
 function updateAtddikPuan() {
     if (window.isAtddik && !window.isAtddikTakvimAcik && !window.isItirazTakvimAcik) {
         Swal.fire('İşlem yapılamaz', 'ATDDİK değerlendirme takvimi dışındasınız.', 'error');

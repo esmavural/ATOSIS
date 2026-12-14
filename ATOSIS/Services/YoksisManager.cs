@@ -30,7 +30,6 @@ namespace ATOSIS.Services
     public class YoksisManager : IYoksisService
     {
         private readonly ILogger<YoksisManager> _logger;
-        private readonly IAcademicPointService _academic;
 
         private const string BASE_URL = "https://akademik.yok.gov.tr";
 
@@ -46,14 +45,6 @@ namespace ATOSIS.Services
             "ONUR BELGESI",
             "HIZMET BELGESI"
         };
-
-        public YoksisManager(
-            ILogger<YoksisManager> logger,
-            IAcademicPointService academic)
-        {
-            _logger = logger;
-            _academic = academic;
-        }
 
         private static HttpClient CreateHttpClient()
         {
@@ -271,8 +262,7 @@ namespace ATOSIS.Services
                 if (!seen.Add($"Proje|{Norm(ad)}|{yil}"))
                     continue;
 
-                decimal puan = await _academic.HesaplaYoksisSatirPuaniAsync("Proje", $"{ad} {detay}", yil, unvanId);
-
+                decimal puan = 0m;
                 hedef.Add(new YoksisFaaliyetDto
                 {
                     Tur = "Proje",
@@ -332,8 +322,7 @@ namespace ATOSIS.Services
                 if (!seen.Add($"Araştırma|{Norm(ad)}|{tarihStr}"))
                     continue;
 
-                decimal puan = await _academic.HesaplaYoksisSatirPuaniAsync("Araştırma", $"{ad} {detay}", yil, unvanId);
-
+                decimal puan = 0m;
                 hedef.Add(new YoksisFaaliyetDto
                 {
                     Tur = "Araştırma",
@@ -433,8 +422,7 @@ namespace ATOSIS.Services
                     continue;
 
                 string birlesik = $"{ad} {detay} {editorAdi} {bolumAdi}";
-                decimal puan = await _academic.HesaplaYoksisSatirPuaniAsync(kategoriTur, birlesik, yil, unvanId);
-
+                decimal puan = 0m;
                 string anaKategori = kategoriTur == "Bildiri" ? "BILDIRI" : "YAYIN";
                 string maddeKodu = kategoriTur switch
                 {
@@ -504,8 +492,7 @@ namespace ATOSIS.Services
                 if (!seen.Add($"{kategoriTur}|{Norm(ad)}|{yil}"))
                     continue;
 
-                decimal puan = await _academic.HesaplaYoksisSatirPuaniAsync(kategoriTur, $"{ad} {detay}", yil, unvanId);
-
+                decimal puan = 0m;
                 bool tasarimMi = kategoriTur == "Tasarım";
                 hedef.Add(new YoksisFaaliyetDto
                 {
@@ -549,8 +536,7 @@ namespace ATOSIS.Services
                 if (!seen.Add($"Patent|{Norm(ad)}|{patentNo}"))
                     continue;
 
-                decimal puan = await _academic.HesaplaYoksisSatirPuaniAsync("Patent", $"{ad} {detay}", yil, unvanId);
-
+                decimal puan = 0m;
                 hedef.Add(new YoksisFaaliyetDto
                 {
                     Tur = "Patent",
@@ -593,8 +579,7 @@ namespace ATOSIS.Services
                         if (!seen.Add($"Atıf|{yil}"))
                             continue;
 
-                        decimal puan = await _academic.HesaplaYoksisSatirPuaniAsync("Atıf", detay, yil, unvanId);
-
+                        decimal puan = 0m;
                         hedef.Add(new YoksisFaaliyetDto
                         {
                             Tur = "Atıf",
@@ -621,8 +606,7 @@ namespace ATOSIS.Services
                     if (toplamAtif > 0 && seen.Add("Atıf|Toplam"))
                     {
                         string detay = $"WoS Atıf: {wAtif} | Scopus Atıf: {scAtif}";
-                        decimal puan = await _academic.HesaplaYoksisSatirPuaniAsync("Atıf", detay, DateTime.UtcNow.Year, unvanId);
-
+                        decimal puan = 0m;
                         hedef.Add(new YoksisFaaliyetDto
                         {
                             Tur = "Atıf",
@@ -670,8 +654,7 @@ namespace ATOSIS.Services
                 if (!seen.Add($"Ödül|{Norm(ad)}|{yil}"))
                     continue;
 
-                decimal puan = await _academic.HesaplaYoksisSatirPuaniAsync("Ödül", $"{ad} {detay}", yil, unvanId);
-
+                decimal puan = 0m;
                 hedef.Add(new YoksisFaaliyetDto
                 {
                     Tur = "Ödül",

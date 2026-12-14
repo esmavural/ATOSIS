@@ -32,7 +32,6 @@ builder.Services.AddDbContext<AppDbContext>(options =>
     )
 );
 
-builder.Services.AddScoped<IAcademicPointService, AcademicPointService>();
 builder.Services.AddScoped<IBildirimService, BildirimService>();
 builder.Services.AddScoped<IYoksisService, YoksisManager>();
 

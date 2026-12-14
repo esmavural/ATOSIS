@@ -218,11 +218,7 @@
                         <li><a onclick="showView('all-users')" id="link-all-users">Tüm Kullanıcılar</a></li>
                         <li><a onclick="showView('secretariat-commissions')" id="link-secretariat-commissions">Komisyon Atamaları</a></li>
                         <li><a onclick="showView('process-calendar')" id="link-process-calendar">Süreç Takvimi Yönetimi</a></li>
-
-                        @if (Model.IsAdminRole)
-                        {
-                            <li><a onclick="showView('admin-panel')" id="link-admin-panel">Admin — Katsayılar</a></li>
-                        }
+             
                     }
                     else
                     {
@@ -237,7 +233,6 @@
                 {
                     <li><a onclick="showView('new-application')" id="link-new-application">Yeni Başvuru</a></li>
                     <li><a onclick="showView('user-applications')" id="link-user-applications">Başvurularım</a></li>
-                    <li><a onclick="showView('calculator')" id="link-calculator">Akademik Teşvik Puanı Hesaplama</a></li>
                 }
 
                 <li><a onclick="showView('help')" id="link-help">Yardımcı Bilgiler / Formlar</a></li>
@@ -1132,92 +1127,7 @@
             </div>
         }
 
-        <!-- 5. CALCULATOR VIEW  -->
-        <div id="view-calculator" class="view-section">
-            <div class="content-header">
-                <h2>Akademik Teşvik Puanı Hesaplama Motoru</h2>
-                <p>Faaliyet bilgilerinizi girerek akademik teşvik puanınızı hesaplayabilirsiniz.</p>
-            </div>
-            <div class="calculator-card">
-                <div class="calculator-title">Puan Hesaplama</div>
-                <div class="info-box">
-                    <strong>Formül:</strong> Faaliyet Puanı = (Temel Puan) × (Kategori Katsayısı) × (Katkı Oranı)
-                </div>
-                <form id="calculatorForm">
-                    @Html.AntiForgeryToken()
-                    <div class="row">
-                        <div class="col-md-6">
-                            <label class="form-label">Unvan</label>
-                            <select class="form-select searchable-select" id="title" required>
-                                <!-- Değer boş bırakıldı, Placeholder site.js'den gelecek -->
-                                <option value=""></option>
-                                @foreach (var unvan in Model.Unvanlar)
-                                {
-                                    <option value="@unvan.Id">@unvan.UnvanAdi</option>
-                                }
-                            </select>
-                        </div>
-                        <div class="col-md-6">
-                            <label class="form-label">Alan</label>
-                            <select class="form-select searchable-select" id="field" required>
-                                <!-- Değer boş bırakıldı, Placeholder site.js'den gelecek -->
-                                <option value=""></option>
-                                @foreach (var alan in Model.Alanlar)
-                                {
-                                    <option value="@alan.Id">@alan.FakultesiAdi</option>
-                                }
-                            </select>
-                        </div>
-                    </div>
-                    <div class="row mt-3" id="activitySection" style="display:none;">
-                        <div class="col-md-6">
-                            <label class="form-label">Faaliyet Türü</label>
-                            <select class="form-select" id="activityType" required>
-                                <option value="">Seçiniz...</option>
-                                <option value="proje">Proje</option>
-                                <option value="arastirma">Araştırma</option>
-                                <option value="yayin">Yayın</option>
-                                <option value="tasarim">Tasarım</option>
-                                <option value="sergi">Sergi</option>
-                                <option value="patent">Patent</option>
-                                <option value="atif">Atıf</option>
-                                <option value="teblig">Tebliğ</option>
-                                <option value="odul">Ödül</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    <div class="row mt-3" id="yayinAltSection" style="display:none;">
-                        <div class="col-md-6">
-                            <label class="form-label">Yayın Alt Türü</label>
-                            <select id="yayinSubType" class="form-select">
-                                <option value="">Seçiniz...</option>
-                                <option value="kitap">Kitap / Kitap Bölümü</option>
-                                <option value="makale">Makale</option>
-                                <option value="dergi_editorlugu">Dergi Editörlüğü</option>
-                                <option value="ses_goruntu">Ses / Görüntü Kaydı</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    <div id="dynamicParams" class="mt-3"></div>
-
-                    <input type="hidden" id="basePoint" value="@ViewData["BasePoint"] ?? 0" />
-                    <input type="hidden" id="categoryCoefficient" value="@ViewData["CategoryCoefficient"] ?? 1" />
-                    <input type="hidden" id="contributionRate" value="@ViewData["ContributionRate"] ?? 100" />
-
-                    <div class="mt-3">
-                        <div id="calcStatusBadge" class="badge fs-6 shadow-sm d-none">-</div>
-                    </div>
-
-                    <div class="result-box mt-3" id="resultBox" style="display:none;">
-                        <div class="result-title">Hesaplanan Faaliyet Puanı:</div>
-                        <div class="result-value" id="resultValue">0</div>
-                        <div class="result-details" id="resultDetails"></div>
-                    </div>
-                </form>
-            </div>
-        </div>
+        
 
         <!-- 6. USER APPLICATIONS VIEW (STANDART KULLANICI İÇİN) -->
         <div id="view-user-applications" class="view-section">
@@ -2073,148 +1983,6 @@
             </div>
 
 
-            @if (Model.IsAdminRole)
-            {
-                <div id="view-admin-panel" class="view-section">
-                    <div class="content-header">
-                        <h2>Puan motoru katsayıları</h2>
-                        <p>YÖKSİS ve hesaplama ekranında kullanılan ünvan, nitelik, indeks, Q sınıfı ve faaliyet kategorisi üst sınırı değerleri veritabanından okunur; buradan güncellenir. Sekreterya ataması için <strong>Tüm Kullanıcılar</strong> menüsündeki Sekreterya panelini kullanın.</p>
-                    </div>
-                    <div class="row g-4">
-                        <div class="col-lg-6">
-                            <div class="card shadow-sm border-0 h-100">
-                                <div class="card-header bg-white fw-bold"><i class="bi bi-mortarboard me-1"></i> Ünvan katsayıları</div>
-                                <div class="card-body p-0">
-                                    <table class="table table-sm mb-0 align-middle">
-                                        <thead class="table-light"><tr><th>Ünvan</th><th class="text-end" style="min-width:200px;">Katsayı</th></tr></thead>
-                                        <tbody>
-                                            @foreach (var uv in Model.Unvanlar)
-                                            {
-                                                <tr>
-                                                    <td>@uv.UnvanAdi</td>
-                                                    <td class="text-end">
-                                                        <form method="post" asp-page-handler="AdminUpdateUnvanKatsayi" class="d-inline-flex gap-1 justify-content-end align-items-center flex-wrap">
-                                                            @Html.AntiForgeryToken()
-                                                            <input type="hidden" name="id" value="@uv.Id" />
-                                                            <input type="text" name="katsayi" class="form-control form-control-sm text-end" style="width:6rem;" value="@uv.Katsayi.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)" inputmode="decimal" />
-                                                            <button type="submit" class="btn btn-sm btn-primary">Kaydet</button>
-                                                        </form>
-                                                    </td>
-                                                </tr>
-                                            }
-                                        </tbody>
-                                    </table>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="col-lg-6">
-                            <div class="card shadow-sm border-0 h-100">
-                                <div class="card-header bg-white fw-bold"><i class="bi bi-globe2 me-1"></i> Nitelik katsayıları</div>
-                                <div class="card-body p-0">
-                                    <table class="table table-sm mb-0 align-middle">
-                                        <thead class="table-light"><tr><th>Nitelik</th><th class="text-end" style="min-width:200px;">Katsayı</th></tr></thead>
-                                        <tbody>
-                                            @foreach (var n in Model.AdminNitelikler)
-                                            {
-                                                <tr>
-                                                    <td>@n.NitelikAdi</td>
-                                                    <td class="text-end">
-                                                        <form method="post" asp-page-handler="AdminUpdateNitelikKatsayi" class="d-inline-flex gap-1 justify-content-end align-items-center flex-wrap">
-                                                            @Html.AntiForgeryToken()
-                                                            <input type="hidden" name="id" value="@n.Id" />
-                                                            <input type="text" name="katsayi" class="form-control form-control-sm text-end" style="width:6rem;" value="@n.Katsayi.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)" inputmode="decimal" />
-                                                            <button type="submit" class="btn btn-sm btn-primary">Kaydet</button>
-                                                        </form>
-                                                    </td>
-                                                </tr>
-                                            }
-                                        </tbody>
-                                    </table>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="col-12">
-                            <div class="card shadow-sm border-0">
-                                <div class="card-header bg-white fw-bold"><i class="bi bi-journal-richtext me-1"></i> SCI / SSCI / AHCI — Q sınıfı katsayıları</div>
-                                <div class="card-body p-0 table-responsive">
-                                    <table class="table table-sm mb-0 align-middle">
-                                        <thead class="table-light"><tr><th>İndeks</th><th>Q</th><th class="text-end" style="min-width:200px;">Katsayı</th></tr></thead>
-                                        <tbody>
-                                            @foreach (var q in Model.AdminQSinifSatirlari)
-                                            {
-                                                <tr>
-                                                    <td>@q.IndeksAdi</td>
-                                                    <td>@q.QSinifi</td>
-                                                    <td class="text-end">
-                                                        <form method="post" asp-page-handler="AdminUpdateQSinifiKatsayi" class="d-inline-flex gap-1 justify-content-end align-items-center flex-wrap">
-                                                            @Html.AntiForgeryToken()
-                                                            <input type="hidden" name="id" value="@q.Id" />
-                                                            <input type="text" name="katsayi" class="form-control form-control-sm text-end" style="width:6rem;" value="@q.Katsayi.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)" inputmode="decimal" />
-                                                            <button type="submit" class="btn btn-sm btn-primary">Kaydet</button>
-                                                        </form>
-                                                    </td>
-                                                </tr>
-                                            }
-                                        </tbody>
-                                    </table>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="col-lg-6">
-                            <div class="card shadow-sm border-0 h-100">
-                                <div class="card-header bg-white fw-bold"><i class="bi bi-bookmark-star me-1"></i> İndeks katsayıları (Q dışı)</div>
-                                <div class="card-body p-0">
-                                    <table class="table table-sm mb-0 align-middle">
-                                        <thead class="table-light"><tr><th>İndeks</th><th class="text-end" style="min-width:200px;">Katsayı</th></tr></thead>
-                                        <tbody>
-                                            @foreach (var ik in Model.AdminIndeksKatsayiSatirlari)
-                                            {
-                                                <tr>
-                                                    <td>@ik.IndeksAdi</td>
-                                                    <td class="text-end">
-                                                        <form method="post" asp-page-handler="AdminUpdateIndeksKatsayi" class="d-inline-flex gap-1 justify-content-end align-items-center flex-wrap">
-                                                            @Html.AntiForgeryToken()
-                                                            <input type="hidden" name="id" value="@ik.Id" />
-                                                            <input type="text" name="katsayi" class="form-control form-control-sm text-end" style="width:6rem;" value="@ik.Katsayi.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)" inputmode="decimal" />
-                                                            <button type="submit" class="btn btn-sm btn-primary">Kaydet</button>
-                                                        </form>
-                                                    </td>
-                                                </tr>
-                                            }
-                                        </tbody>
-                                    </table>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="col-lg-6">
-                            <div class="card shadow-sm border-0 h-100">
-                                <div class="card-header bg-white fw-bold"><i class="bi bi-grid-3x3-gap me-1"></i> Faaliyet kategorisi — maksimum temel puan</div>
-                                <div class="card-body p-0 table-responsive">
-                                    <table class="table table-sm mb-0 align-middle">
-                                        <thead class="table-light"><tr><th>Kategori</th><th class="text-end" style="min-width:200px;">Maks.</th></tr></thead>
-                                        <tbody>
-                                            @foreach (var fk in Model.AdminFaaliyetKategorileri)
-                                            {
-                                                <tr>
-                                                    <td class="small">@fk.KategoriAdi</td>
-                                                    <td class="text-end">
-                                                        <form method="post" asp-page-handler="AdminUpdateFaaliyetKategoriMaks" class="d-inline-flex gap-1 justify-content-end align-items-center flex-wrap">
-                                                            @Html.AntiForgeryToken()
-                                                            <input type="hidden" name="id" value="@fk.Id" />
-                                                            <input type="text" name="maksimumPuan" class="form-control form-control-sm text-end" style="width:6rem;" value="@fk.MaksimumPuan.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)" inputmode="decimal" />
-                                                            <button type="submit" class="btn btn-sm btn-primary">Kaydet</button>
-                                                        </form>
-                                                    </td>
-                                                </tr>
-                                            }
-                                        </tbody>
-                                    </table>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            }
         }
         <div id="view-help" class="view-section">
             <div class="content-header d-flex flex-wrap justify-content-between align-items-start gap-3">
@@ -2922,7 +2690,6 @@
             </div>
         </div>
     </div>
-    <script id="makaleLookupData" type="application/json">@Html.Raw(Model.MakaleLookupJson ?? "null")</script>
     @Html.AntiForgeryToken()
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <script src="https://cdn.jsdelivr.net/npm/tom-select@2.2.2/dist/js/tom-select.complete.min.js"></script>
@@ -2931,7 +2698,6 @@
     document.addEventListener('DOMContentLoaded', function () {
     initializeIndexPage({
     switchRoleUrl: '?handler=SwitchRole',
-    makaleCalcUrl: '@Url.Page("Index", "MakaleCalculate")',
     antiForgeryToken: document.querySelector('input[name="__RequestVerificationToken"]')?.value || "",
     isKomisyon: ("@isKomisyon" === "true"),
     hasError: ("@hasError" === "true"),
