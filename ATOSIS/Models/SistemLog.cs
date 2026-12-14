@@ -22,9 +22,9 @@ namespace ATOSIS.Models
     public class SystemLog
     {
         public int Id { get; set; }
-        public string Level { get; set; } // Error, Warning, Info
-        public string Message { get; set; }
-        public string StackTrace { get; set; }
+        public string? Level { get; set; }
+        public string? Message { get; set; }
+        public string? StackTrace { get; set; }
         public DateTime Timestamp { get; set; }
         public string? UserId { get; set; }
         public string? IpAddress { get; set; }

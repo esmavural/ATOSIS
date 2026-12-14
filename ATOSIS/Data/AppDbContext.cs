@@ -47,7 +47,6 @@ namespace ATOSIS.Data
         public DbSet<YoksisAktarimKaydi> YoksisAktarimKayitlari { get; set; }
 
         public DbSet<SistemLog> SistemLoglari { get; set; }
-
         public DbSet<SystemLog> SystemLogs { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -76,17 +75,16 @@ namespace ATOSIS.Data
                 .OnDelete(DeleteBehavior.SetNull);
 
             modelBuilder.Entity<BasvuruDegerlendirmeNotu>()
-                .HasOne<Basvuru>() 
+                .HasOne<Basvuru>()
                 .WithMany()
                 .HasForeignKey(b => b.BasvuruId)
-                .OnDelete(DeleteBehavior.Cascade); // Başvuru silinirse notlar da silinir
+                .OnDelete(DeleteBehavior.Cascade);
 
             modelBuilder.Entity<BasvuruDegerlendirmeNotu>()
-                .HasOne<BasvuruDurumTanim>() 
+                .HasOne<BasvuruDurumTanim>()
                 .WithMany()
                 .HasForeignKey(b => b.DurumId)
-                .OnDelete(DeleteBehavior.Restrict); // Durum tanımı silinirse not silinmez, hata verir
-
+                .OnDelete(DeleteBehavior.Restrict);
 
             // ==========================================
             // BÖLÜM - FAKÜLTE
@@ -125,9 +123,8 @@ namespace ATOSIS.Data
                 .OnDelete(DeleteBehavior.Cascade);
 
             // ==========================================
-            // İNDEKS VE KATSAYILAR
+            // İNDEKS VE YÖKSİS
             // ==========================================
-
             modelBuilder.Entity<YoksisAktarimKaydi>()
                 .HasOne(x => x.Kullanici)
                 .WithMany()
@@ -167,7 +164,7 @@ namespace ATOSIS.Data
 
             modelBuilder.Entity<BasvuruDosya>()
                 .HasOne(bd => bd.Basvuru)
-                .WithMany() 
+                .WithMany()
                 .HasForeignKey(bd => bd.BasvurularId)
                 .OnDelete(DeleteBehavior.Cascade);
 
@@ -194,7 +191,7 @@ namespace ATOSIS.Data
                 .IsUnique();
 
             // ==========================================
-            // KOMİSYONLAR
+            // KOMİSYONLAR VE BİLDİRİMLER
             // ==========================================
             modelBuilder.Entity<Komisyon>()
                 .HasOne(c => c.KomisyonTur)
@@ -231,97 +228,6 @@ namespace ATOSIS.Data
                 .WithMany()
                 .HasForeignKey(x => x.KullaniciId)
                 .OnDelete(DeleteBehavior.Cascade);
-
-
-            // 3. FAKÜLTELER
-            modelBuilder.Entity<Fakultesi>().HasData(
-                new Fakultesi { Id = 1, FakultesiAdi = "Eğitim Bilimleri" },
-                new Fakultesi { Id = 2, FakultesiAdi = "Fen Bilimleri ve Matematik" },
-                new Fakultesi { Id = 3, FakultesiAdi = "Filoloji" },
-                new Fakultesi { Id = 4, FakultesiAdi = "Güzel Sanatlar" },
-                new Fakultesi { Id = 5, FakultesiAdi = "İlahiyat" },
-                new Fakultesi { Id = 6, FakultesiAdi = "Mühendislik" },
-                new Fakultesi { Id = 7, FakultesiAdi = "Sağlık Bilimleri" },
-                new Fakultesi { Id = 8, FakultesiAdi = "Sosyal, Beşeri ve İdari Bilimler" },
-                new Fakultesi { Id = 9, FakultesiAdi = "Ziraat, Orman ve Su Ürünleri" },
-                new Fakultesi { Id = 10, FakultesiAdi = "Spor Bilimleri" }
-            );
-
-            // 4. BÖLÜMLER (Örnek birkaç tane)
-            modelBuilder.Entity<Bolum>().HasData(
-                new Bolum { Id = 1, BolumAdi = "Bilgisayar Mühendisliği", FakultesiId = 6 },
-                new Bolum { Id = 2, BolumAdi = "Makine Mühendisliği", FakultesiId = 6 },
-                new Bolum { Id = 3, BolumAdi = "Matematik", FakultesiId = 2 }
-            );
-
-
-            // 7. ROLLER
-            modelBuilder.Entity<Rol>().HasData(
-                new Rol { Id = 1, RolAdi = "Standart Kullanıcı" },
-                new Rol { Id = 2, RolAdi = "Yetkili Kullanıcı" },
-                new Rol { Id = 3, RolAdi = "Birim Komisyon Üyesi" },
-                new Rol { Id = 4, RolAdi = "Akademik Teşvik Düzenleme, Denetleme ve İtiraz Komisyonu" },
-                new Rol { Id = 5, RolAdi = "Sekreterya" },
-                new Rol { Id = 6, RolAdi = "Süper Kullanıcı" }
-            );
-
-            // 8. DURUM KODLARI
-            modelBuilder.Entity<DurumKod>().HasData(
-                new DurumKod { Id = 1, Kod = "YENI" },
-                new DurumKod { Id = 2, Kod = "INCELEME" },
-                new DurumKod { Id = 3, Kod = "ONAY" },
-                new DurumKod { Id = 4, Kod = "RED" },
-                new DurumKod { Id = 5, Kod = "REVIZE" },
-                new DurumKod { Id = 6, Kod = "TAMAMLANDI" },
-                new DurumKod { Id = 7, Kod = "ITIRAZ" }
-            );
-
-            // 9. BAŞVURU DURUM TANIMLARI
-            modelBuilder.Entity<BasvuruDurumTanim>().HasData(
-                new BasvuruDurumTanim { Id = 1, DurumKodId = 1, DurumAciklamasi = "Yeni Başvuru" },
-                new BasvuruDurumTanim { Id = 2, DurumKodId = 2, DurumAciklamasi = "İncelemede" },
-                new BasvuruDurumTanim { Id = 3, DurumKodId = 3, DurumAciklamasi = "Onaylandı" },
-                new BasvuruDurumTanim { Id = 4, DurumKodId = 4, DurumAciklamasi = "Reddedildi" },
-                new BasvuruDurumTanim { Id = 5, DurumKodId = 5, DurumAciklamasi = "Revize İstendi" },
-                new BasvuruDurumTanim { Id = 6, DurumKodId = 6, DurumAciklamasi = "Birim Komisyonu Süreci Tamamlandı" },
-                new BasvuruDurumTanim { Id = 7, DurumKodId = 7, DurumAciklamasi = "İtiraz Edildi" }
-            );
-
-            // 10. KOMİSYON TÜRLERİ VE ÜYELİK TÜRLERİ
-            modelBuilder.Entity<KomisyonTur>().HasData(
-                new KomisyonTur { Id = 1, TurAdi = "Birim Akademik Teşvik Komisyonu" },
-                new KomisyonTur { Id = 2, TurAdi = "Akademik Teşvik Düzenleme, Denetleme ve İtiraz Komisyonu" }
-            );
-            modelBuilder.Entity<KomisyonUyelikTur>().HasData(
-                new KomisyonUyelikTur { Id = 1, TurAdi = "Komisyon Başkanı" },
-                new KomisyonUyelikTur { Id = 2, TurAdi = "Komisyon Üyesi" }
-            );
-
-            // 11. SÜPER KULLANICI (SADECE BİR KİŞİ)
-            // Not: Şifre normalde hashlenmeli, burada 12345 düz metin olarak sql scriptinden geldiği gibi yazılmıştır.
-            modelBuilder.Entity<Kullanici>().HasData(
-                new Kullanici
-                {
-                    Id = 8,
-                    Ad = "Süper",
-                    Soyad = "Kullanıcı",
-                    Email = "super.kullanici@giresun.edu.tr",
-                    SifreHash = "12345", // Login kodunda BCrypt veya MD5 kullanıyorsan buna dikkat et
-                    UnvanId = 1,
-                    FakultesiId = 1,
-                    BolumId = 1,
-                    Aktif = true,
-                    CreatedAt = DateTime.Now
-                }
-            );
-
-            // 12. SÜPER KULLANICIYA ROLÜNÜ BAĞLA
-            modelBuilder.Entity<Kullanici_Roller>().HasData(
-                new Kullanici_Roller { Id = 1, KullaniciId = 8, RolId = 6 }
-            );
         }
     }
-
-
-    
 }

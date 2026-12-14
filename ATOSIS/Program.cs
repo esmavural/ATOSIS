@@ -63,16 +63,25 @@ var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-    ATOSIS.Data.DbMigration202602Yoksis.Apply(db);
-    ATOSIS.Data.DbMigration202606Bildirim.Apply(db);
-    ATOSIS.Data.DbMigration202607BireyselIstisna.Apply(db);
-    ATOSIS.Data.DbMigration202608BasvuruFaaliyet.Apply(db);
-    ATOSIS.Data.DbMigration202609RevizeGizlilik.Apply(db);
-    DbMigration202610FaaliyetKisiselOy.Apply(db);
-    DbMigration202611Demografi.Apply(db);
-    DbMigration202612PortalIletisim.Apply(db);
-    ATOSIS.Data.DbMigration202613YardimciFormlar.Apply(db);
-    ATOSIS.Data.DbMigration202614FakulteKomisyonlari.Apply(db);
+
+    // Veritabanı yoksa otomatik oluştur + başlangıç verilerini yükle
+    db.Database.EnsureCreated();
+    DbInitializer.Seed(db, app.Configuration, app.Environment.IsDevelopment());
+
+    // Eski bir veritabanı varsa eksik kolonları tamamlar (kısıtlı canlı kullanıcıda kapatılabilir)
+    if (app.Configuration.GetValue<bool>("RunStartupMigrations", true))
+    {
+        ATOSIS.Data.DbMigration202602Yoksis.Apply(db);
+        ATOSIS.Data.DbMigration202606Bildirim.Apply(db);
+        ATOSIS.Data.DbMigration202607BireyselIstisna.Apply(db);
+        ATOSIS.Data.DbMigration202608BasvuruFaaliyet.Apply(db);
+        ATOSIS.Data.DbMigration202609RevizeGizlilik.Apply(db);
+        DbMigration202610FaaliyetKisiselOy.Apply(db);
+        DbMigration202611Demografi.Apply(db);
+        DbMigration202612PortalIletisim.Apply(db);
+        ATOSIS.Data.DbMigration202613YardimciFormlar.Apply(db);
+        ATOSIS.Data.DbMigration202614FakulteKomisyonlari.Apply(db);
+    }
 }
 
 if (!app.Environment.IsDevelopment())
@@ -101,6 +110,24 @@ app.UseStaticFiles();
 app.UseRouting();
 
 app.UseSession();
+
+app.Use(async (context, next) =>
+{
+    try
+    {
+        await next();
+    }
+    catch (Exception ex)
+    {
+        var logService = context.RequestServices.GetService<ILogService>();
+        if (logService != null)
+        {
+            await logService.HataLogYazAsync(ex);
+        }
+        throw;
+    }
+});
+
 app.UseAuthentication();
 app.UseAuthorization();
 

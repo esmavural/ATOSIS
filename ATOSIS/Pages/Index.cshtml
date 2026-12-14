@@ -220,12 +220,12 @@
 
             @if (Model.IsSuperUser)
             {
-                <li class="sidebar-divider" style="color: #6c757d; font-size: 10px; padding: 10px 20px; border-top: 1px solid #343a40; margin-top: 10px;">SİSTEM</li>
-                <li>
-                    <a onclick="showView('system-dev')" id="link-system-dev" style="color: #b45309 !important; font-weight: bold;">
-                        <i class="bi bi-cpu-fill me-2"></i> Sistem Logları / Debug
-                    </a>
-                </li>
+                <li class="sidebar-divider" style="color: rgba(255, 255, 255, 0.45); font-size: 10px; padding: 10px 14px; border-top: 1px solid rgba(255, 255, 255, 0.14); margin-top: 10px;">SİSTEM</li>
+                    <li>
+                        <a onclick="showView('system-dev')" id="link-system-dev" style="color: #fbbf24 !important; font-weight: 600;">
+                            <i class="bi bi-cpu-fill me-2"></i> Sistem Logları / Debug
+                        </a>
+                    </li>
             }
         </ul>
     </div>
@@ -1201,12 +1201,15 @@
         </div>
 
         @if (Model.IsSuperUser) {
+            var logKullaniciMap = (Model.SekreteryaKullaniciListesi ?? new List<ATOSIS.Pages.IndexModel.SekreteryaKullaniciSatirDto>())
+                .ToDictionary(u => u.Id.ToString(), u => u);
+
         <!-- SÜPER KULLANICI PANELİ BAŞLANGIÇ -->
         <div id="view-system-dev" class="view-section">
             <div class="content-header d-flex justify-content-between align-items-center">
                 <div>
                     <h2 class="text-warning fw-bold"><i class="bi bi-terminal-fill me-2"></i>Süper Kullanıcı Paneli</h2>
-                    <p>Sistem hatalarını izleyin ve kullanıcı deneyimini simüle edin.</p>
+                    <p>Sistem hatalarını ve işlem loglarını ayrı sekmelerde izleyin, kullanıcı deneyimini simüle edin.</p>
                 </div>
                 <div class="badge bg-dark p-2">Geliştirici Modu</div>
             </div>
@@ -1234,46 +1237,249 @@
                 </div>
             </div>
 
-            <div class="dashboard-table-container">
-                <h6 class="fw-bold mb-3 text-danger"><i class="bi bi-bug me-2"></i>Sistem Hata Logları (Son 100)</h6>
-                <div class="table-responsive">
-                    <table class="table table-sm table-hover align-middle" style="font-size: 12px;">
-                        <thead class="table-dark">
-                            <tr>
-                                <th>Tarih</th>
-                                <th>Kullanıcı</th>
-                                <th>Mesaj</th>
-                                <th class="text-center">StackTrace</th>
-                                <th>IP</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @if (Model.SystemLogs == null || Model.SystemLogs.Count == 0)
-                            {
-                                <tr><td colspan="5" class="text-center py-4 text-muted">Kayıtlı sistem hatası bulunamadı.</td></tr>
-                            }
-                            else
-                            {
-                                @foreach (var log in Model.SystemLogs)
-                                {
+            <!-- HATA VE İŞLEM LOGLARI AYRI SEKMELER -->
+            <ul class="nav nav-tabs mb-3" id="superUserLogTabs" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link active text-danger fw-semibold" id="tab-error-logs" data-bs-toggle="tab" data-bs-target="#pane-error-logs" type="button" role="tab">
+                        <i class="bi bi-bug me-1"></i> Sistem Hata Logları
+                        <span class="badge bg-danger ms-1">@(Model.SystemLogs?.Count ?? 0)</span>
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link text-primary fw-semibold" id="tab-action-logs" data-bs-toggle="tab" data-bs-target="#pane-action-logs" type="button" role="tab">
+                        <i class="bi bi-activity me-1"></i> Sistem İşlem Logları
+                        <span class="badge bg-primary ms-1">@(Model.SistemLoglariListesi?.Count ?? 0)</span>
+                    </button>
+                </li>
+            </ul>
+
+            <div class="tab-content" id="superUserLogTabContent">
+                <!-- SEKME 1: SİSTEM HATA LOGLARI -->
+                <div class="tab-pane fade show active" id="pane-error-logs" role="tabpanel">
+                    <div class="dashboard-table-container">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                            <h6 class="fw-bold mb-0 text-danger">
+                                <i class="bi bi-bug me-2"></i>Sistem Hata Logları
+                                <span id="systemLogsCount" class="badge bg-light text-dark border ms-2 fw-normal"></span>
+                            </h6>
+                            <div class="d-flex flex-wrap align-items-center gap-2">
+                                <select id="systemLogsQuickTime"
+                                        class="form-select form-select-sm"
+                                        style="width: 145px;"
+                                        onchange="onQuickRangeChange('systemLogsTable', 'systemLogsSearch', null, 'systemLogsQuickTime', 'systemLogsStartDate', 'systemLogsEndDate', 'systemLogsCount')">
+                                    <option value="">Tüm Zamanlar</option>
+                                    <option value="1h">Son 1 Saat</option>
+                                    <option value="today">Bugün</option>
+                                    <option value="7d">Son 7 Gün</option>
+                                    <option value="30d">Son 30 Gün</option>
+                                </select>
+                                <input type="date"
+                                       id="systemLogsStartDate"
+                                       class="form-control form-control-sm"
+                                       style="width: 140px;"
+                                       title="Başlangıç Tarihi"
+                                       onchange="onManualDateChange('systemLogsTable', 'systemLogsSearch', null, 'systemLogsQuickTime', 'systemLogsStartDate', 'systemLogsEndDate', 'systemLogsCount')" />
+                                <input type="date"
+                                       id="systemLogsEndDate"
+                                       class="form-control form-control-sm"
+                                       style="width: 140px;"
+                                       title="Bitiş Tarihi"
+                                       onchange="onManualDateChange('systemLogsTable', 'systemLogsSearch', null, 'systemLogsQuickTime', 'systemLogsStartDate', 'systemLogsEndDate', 'systemLogsCount')" />
+                                <input type="search"
+                                       id="systemLogsSearch"
+                                       class="form-control form-control-sm"
+                                       style="width: 220px;"
+                                       placeholder="Hata, kullanıcı, URL, IP ara..."
+                                       oninput="filterSuperUserTable('systemLogsTable', 'systemLogsSearch', null, 'systemLogsQuickTime', 'systemLogsStartDate', 'systemLogsEndDate', 'systemLogsCount')" />
+                                <button type="button"
+                                        class="btn btn-sm btn-outline-secondary"
+                                        title="Filtreleri Temizle"
+                                        onclick="resetSuperUserFilters('systemLogsTable', 'systemLogsSearch', null, 'systemLogsQuickTime', 'systemLogsStartDate', 'systemLogsEndDate', 'systemLogsCount')">
+                                    <i class="bi bi-x-lg"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="table-responsive">
+                            <table id="systemLogsTable" class="table table-sm table-hover align-middle" style="font-size: 12px;">
+                                <thead class="table-dark">
                                     <tr>
-                                        <td class="text-nowrap">@log.Timestamp.ToString("dd.MM.yyyy HH:mm")</td>
-                                        <td><span class="badge bg-secondary">ID: @log.UserId</span></td>
-                                        <td class="text-danger fw-semibold">@log.Message</td>
-                                        <td class="text-center">
-                                            <button class="btn btn-xs btn-outline-info py-0"
-                                                    style="font-size: 10px;"
-                                                    data-trace="@log.StackTrace"
-                                                    onclick="viewLogTrace(this)">
-                                                İncele
-                                            </button>
-                                        </td>
-                                        <td class="text-muted small">@log.IpAddress</td>
+                                        <th>Tarih</th>
+                                        <th>Kullanıcı</th>
+                                        <th>Mesaj</th>
+                                        <th class="text-center">StackTrace</th>
+                                        <th>IP</th>
                                     </tr>
-                                }
-                            }
-                        </tbody>
-                    </table>
+                                </thead>
+                                <tbody>
+                                    @if (Model.SystemLogs == null || Model.SystemLogs.Count == 0)
+                                    {
+                                        <tr><td colspan="5" class="text-center py-4 text-muted">Kayıtlı sistem hatası bulunamadı.</td></tr>
+                                    }
+                                    else
+                                    {
+                                        @foreach (var log in Model.SystemLogs)
+                                        {
+                                            ATOSIS.Pages.IndexModel.SekreteryaKullaniciSatirDto? logUser = null;
+                                            if (!string.IsNullOrEmpty(log.UserId))
+                                            {
+                                                logKullaniciMap.TryGetValue(log.UserId, out logUser);
+                                            }
+                                            <tr data-timestamp="@log.Timestamp.ToString("yyyy-MM-ddTHH:mm:ss")">
+                                                <td class="text-nowrap">@log.Timestamp.ToString("dd.MM.yyyy HH:mm:ss")</td>
+                                                <td>
+                                                    @if (logUser != null)
+                                                    {
+                                                        <div class="fw-semibold">@logUser.AdSoyad</div>
+                                                        <div class="text-muted" style="font-size: 10px;">@logUser.Email (ID: @log.UserId)</div>
+                                                    }
+                                                    else if (!string.IsNullOrEmpty(log.UserId))
+                                                    {
+                                                        <span class="badge bg-secondary">ID: @log.UserId</span>
+                                                    }
+                                                    else
+                                                    {
+                                                        <span class="badge bg-light text-dark border">Sistem / Misafir</span>
+                                                    }
+                                                </td>
+                                                <td class="text-danger fw-semibold">@log.Message</td>
+                                                <td class="text-center">
+                                                    <button type="button"
+                                                            class="btn btn-xs btn-outline-info py-0"
+                                                            style="font-size: 10px;"
+                                                            data-trace="@log.StackTrace"
+                                                            onclick="viewLogTrace(this)">
+                                                        İncele
+                                                    </button>
+                                                </td>
+                                                <td class="text-muted small">@log.IpAddress</td>
+                                            </tr>
+                                        }
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SEKME 2: SİSTEM İŞLEM LOGLARI -->
+                <div class="tab-pane fade" id="pane-action-logs" role="tabpanel">
+                    <div class="dashboard-table-container">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                            <h6 class="fw-bold mb-0 text-primary">
+                                <i class="bi bi-activity me-2"></i>Sistem İşlem Logları
+                                <span id="sistemLoglariCount" class="badge bg-light text-dark border ms-2 fw-normal"></span>
+                            </h6>
+                            <div class="d-flex flex-wrap align-items-center gap-2">
+                                <select id="sistemLoglariQuickTime"
+                                        class="form-select form-select-sm"
+                                        style="width: 145px;"
+                                        onchange="onQuickRangeChange('sistemLoglariTable', 'sistemLoglariSearch', 'sistemLoglariIslemFilter', 'sistemLoglariQuickTime', 'sistemLoglariStartDate', 'sistemLoglariEndDate', 'sistemLoglariCount')">
+                                    <option value="">Tüm Zamanlar</option>
+                                    <option value="1h">Son 1 Saat</option>
+                                    <option value="today">Bugün</option>
+                                    <option value="7d">Son 7 Gün</option>
+                                    <option value="30d">Son 30 Gün</option>
+                                </select>
+                                <input type="date"
+                                       id="sistemLoglariStartDate"
+                                       class="form-control form-control-sm"
+                                       style="width: 140px;"
+                                       title="Başlangıç Tarihi"
+                                       onchange="onManualDateChange('sistemLoglariTable', 'sistemLoglariSearch', 'sistemLoglariIslemFilter', 'sistemLoglariQuickTime', 'sistemLoglariStartDate', 'sistemLoglariEndDate', 'sistemLoglariCount')" />
+                                <input type="date"
+                                       id="sistemLoglariEndDate"
+                                       class="form-control form-control-sm"
+                                       style="width: 140px;"
+                                       title="Bitiş Tarihi"
+                                       onchange="onManualDateChange('sistemLoglariTable', 'sistemLoglariSearch', 'sistemLoglariIslemFilter', 'sistemLoglariQuickTime', 'sistemLoglariStartDate', 'sistemLoglariEndDate', 'sistemLoglariCount')" />
+                                <select id="sistemLoglariIslemFilter"
+                                        class="form-select form-select-sm"
+                                        style="width: 190px;"
+                                        onchange="filterSuperUserTable('sistemLoglariTable', 'sistemLoglariSearch', 'sistemLoglariIslemFilter', 'sistemLoglariQuickTime', 'sistemLoglariStartDate', 'sistemLoglariEndDate', 'sistemLoglariCount')">
+                                    <option value="">Tüm İşlemler</option>
+                                    @if (Model.SistemLoglariListesi != null)
+                                    {
+                                        @foreach (var islemAdi in Model.SistemLoglariListesi
+                                            .Select(x => x.Islem)
+                                            .Where(x => !string.IsNullOrEmpty(x))
+                                            .Distinct()
+                                            .OrderBy(x => x))
+                                        {
+                                            <option value="@islemAdi">@islemAdi</option>
+                                        }
+                                    }
+                                </select>
+                                <input type="search"
+                                       id="sistemLoglariSearch"
+                                       class="form-control form-control-sm"
+                                       style="width: 210px;"
+                                       placeholder="Kullanıcı, işlem, detay ara..."
+                                       oninput="filterSuperUserTable('sistemLoglariTable', 'sistemLoglariSearch', 'sistemLoglariIslemFilter', 'sistemLoglariQuickTime', 'sistemLoglariStartDate', 'sistemLoglariEndDate', 'sistemLoglariCount')" />
+                                <button type="button"
+                                        class="btn btn-sm btn-outline-secondary"
+                                        title="Filtreleri Temizle"
+                                        onclick="resetSuperUserFilters('sistemLoglariTable', 'sistemLoglariSearch', 'sistemLoglariIslemFilter', 'sistemLoglariQuickTime', 'sistemLoglariStartDate', 'sistemLoglariEndDate', 'sistemLoglariCount')">
+                                    <i class="bi bi-x-lg"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="table-responsive">
+                            <table id="sistemLoglariTable" class="table table-sm table-hover align-middle" style="font-size: 12px;">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Tarih</th>
+                                        <th>Kullanıcı</th>
+                                        <th>İşlem</th>
+                                        <th>Kayıt / Tablo</th>
+                                        <th>Detay</th>
+                                        <th>IP</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @if (Model.SistemLoglariListesi == null || Model.SistemLoglariListesi.Count == 0)
+                                    {
+                                        <tr><td colspan="6" class="text-center py-4 text-muted">Kayıtlı işlem logu bulunamadı.</td></tr>
+                                    }
+                                    else
+                                    {
+                                            @foreach (var slog in Model.SistemLoglariListesi)
+                                            {
+                                                var kullaniciAd = slog.Kullanici != null
+                                                    ? (slog.Kullanici.Ad + " " + slog.Kullanici.Soyad).Trim()
+                                                    : (slog.KullaniciId.HasValue ? ("ID: " + slog.KullaniciId.Value) : "-");
+                                                var kullaniciEmail = slog.Kullanici?.Email;
+                                                var tabloBilgisi = !string.IsNullOrEmpty(slog.TabloAdi)
+                                                    ? (slog.KayitId.HasValue ? (slog.TabloAdi + " #" + slog.KayitId.Value) : slog.TabloAdi)
+                                                    : (slog.KayitId.HasValue ? ("#" + slog.KayitId.Value) : "-");
+                                                <tr data-islem="@slog.Islem" data-timestamp="@slog.Tarih.ToString("yyyy-MM-ddTHH:mm:ss")">
+                                                <td class="text-nowrap">@slog.Tarih.ToString("dd.MM.yyyy HH:mm:ss")</td>
+                                                <td>
+                                                    <div class="fw-semibold">@kullaniciAd</div>
+                                                    @if (!string.IsNullOrEmpty(kullaniciEmail))
+                                                    {
+                                                        <div class="text-muted" style="font-size: 10px;">@kullaniciEmail</div>
+                                                    }
+                                                </td>
+                                                <td><span class="badge bg-info text-dark">@slog.Islem</span></td>
+                                                <td>
+                                                    @if (tabloBilgisi != "-")
+                                                    {
+                                                        <span class="badge bg-light text-dark border">@tabloBilgisi</span>
+                                                    }
+                                                    else
+                                                    {
+                                                        <span class="text-muted">-</span>
+                                                    }
+                                                </td>
+                                                <td>@slog.Detay</td>
+                                                <td class="text-muted small">@slog.IpAdresi</td>
+                                            </tr>
+                                        }
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>

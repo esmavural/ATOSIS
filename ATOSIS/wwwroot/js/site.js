@@ -2036,6 +2036,92 @@ window.handleNotificationItemClick = async function (id, view, basvuruId) {
     }
 };
 
+function filterSuperUserTable(tableId, searchInputId, selectFilterId, quickTimeId, startDateId, endDateId, countBadgeId) {
+    const table = document.getElementById(tableId);
+    if (!table) return;
+
+    const searchText = (document.getElementById(searchInputId)?.value || '').toLowerCase().trim();
+    const selectedIslem = selectFilterId ? (document.getElementById(selectFilterId)?.value || '') : '';
+    const quickTime = quickTimeId ? (document.getElementById(quickTimeId)?.value || '') : '';
+    const startVal = startDateId ? (document.getElementById(startDateId)?.value || '') : '';
+    const endVal = endDateId ? (document.getElementById(endDateId)?.value || '') : '';
+
+    const now = new Date();
+    let minDate = null;
+    let maxDate = null;
+
+    if (quickTime === '1h') {
+        minDate = new Date(now.getTime() - 60 * 60 * 1000);
+    } else if (quickTime === 'today') {
+        minDate = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0);
+    } else if (quickTime === '7d') {
+        minDate = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+    } else if (quickTime === '30d') {
+        minDate = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+    } else {
+        if (startVal) minDate = new Date(startVal + 'T00:00:00');
+        if (endVal) maxDate = new Date(endVal + 'T23:59:59');
+    }
+
+    const rows = table.querySelectorAll('tbody tr');
+    let totalCount = 0;
+    let visibleCount = 0;
+
+    rows.forEach(row => {
+        if (row.querySelector('td[colspan]')) return;
+        totalCount++;
+
+        const rowText = (row.textContent || '').toLowerCase();
+        const rowIslem = row.getAttribute('data-islem') || '';
+        const tsStr = row.getAttribute('data-timestamp') || '';
+
+        const matchesText = !searchText || rowText.includes(searchText);
+        const matchesIslem = !selectedIslem || rowIslem === selectedIslem;
+
+        let matchesTime = true;
+        if ((minDate || maxDate) && tsStr) {
+            const rowDate = new Date(tsStr);
+            if (!isNaN(rowDate.getTime())) {
+                if (minDate && rowDate < minDate) matchesTime = false;
+                if (maxDate && rowDate > maxDate) matchesTime = false;
+            }
+        }
+
+        const visible = matchesText && matchesIslem && matchesTime;
+        row.style.display = visible ? '' : 'none';
+        if (visible) visibleCount++;
+    });
+
+    if (countBadgeId) {
+        const badge = document.getElementById(countBadgeId);
+        if (badge) {
+            badge.textContent = totalCount > 0 ? `${visibleCount} / ${totalCount} kayıt` : '';
+        }
+    }
+}
+
+function onQuickRangeChange(tableId, searchInputId, selectFilterId, quickTimeId, startDateId, endDateId, countBadgeId) {
+    const startEl = document.getElementById(startDateId);
+    const endEl = document.getElementById(endDateId);
+    if (startEl) startEl.value = '';
+    if (endEl) endEl.value = '';
+    filterSuperUserTable(tableId, searchInputId, selectFilterId, quickTimeId, startDateId, endDateId, countBadgeId);
+}
+
+function onManualDateChange(tableId, searchInputId, selectFilterId, quickTimeId, startDateId, endDateId, countBadgeId) {
+    const quickEl = document.getElementById(quickTimeId);
+    if (quickEl) quickEl.value = '';
+    filterSuperUserTable(tableId, searchInputId, selectFilterId, quickTimeId, startDateId, endDateId, countBadgeId);
+}
+
+function resetSuperUserFilters(tableId, searchInputId, selectFilterId, quickTimeId, startDateId, endDateId, countBadgeId) {
+    if (searchInputId && document.getElementById(searchInputId)) document.getElementById(searchInputId).value = '';
+    if (selectFilterId && document.getElementById(selectFilterId)) document.getElementById(selectFilterId).value = '';
+    if (quickTimeId && document.getElementById(quickTimeId)) document.getElementById(quickTimeId).value = '';
+    if (startDateId && document.getElementById(startDateId)) document.getElementById(startDateId).value = '';
+    if (endDateId && document.getElementById(endDateId)) document.getElementById(endDateId).value = '';
+    filterSuperUserTable(tableId, searchInputId, selectFilterId, quickTimeId, startDateId, endDateId, countBadgeId);
+}
 function escSiteHtml(str) {
     if (!str) return '';
     return String(str)

@@ -155,6 +155,7 @@ namespace ATOSIS.Pages
         public string UserRole { get; set; } = "";
         public bool IsSuperUser { get; set; } = false;
         public List<SystemLog> SystemLogs { get; set; } = new();
+        public List<SistemLog> SistemLoglariListesi { get; set; } = new();
         public bool IsKomisyonRole { get; set; } = false;
         public bool IsKomisyonBaskani { get; set; } = false;
         public bool BasvuruBasarili { get; set; } = false;
@@ -378,10 +379,15 @@ namespace ATOSIS.Pages
 
             if (IsSuperUser)
             {
-                // Son 100 hatayı çek
                 SystemLogs = await _context.SystemLogs
                     .OrderByDescending(x => x.Timestamp)
-                    .Take(100)
+                    .Take(500)
+                    .ToListAsync();
+
+                SistemLoglariListesi = await _context.SistemLoglari
+                    .Include(x => x.Kullanici)
+                    .OrderByDescending(x => x.Tarih)
+                    .Take(500)
                     .ToListAsync();
             }
 
@@ -2461,16 +2467,7 @@ namespace ATOSIS.Pages
                 string fullName = HttpContext.Session.GetString("UserName") ?? "Bilinmeyen Kullanıcı";
                 int? currentId = HttpContext.Session.GetInt32("UserId");
 
-                _context.SystemLogs.Add(new SystemLog
-                {
-                    Timestamp = DateTime.Now,
-                    // MESAJIN BAŞINA İSMİ EKLEDİK:
-                    Message = $"[{fullName}] - Hata: {ex.Message}",
-                    StackTrace = ex.StackTrace,
-                    UserId = currentId?.ToString(),
-                    IpAddress = HttpContext.Connection.RemoteIpAddress?.ToString(),
-                    Level = "Error"
-                });
+                await _logService.HataLogYazAsync(ex);
                 await _context.SaveChangesAsync();
                 return BadRequest("Detaylar yüklenirken bir hata oluştu.");
             }
@@ -2980,16 +2977,7 @@ namespace ATOSIS.Pages
                 string fullName = HttpContext.Session.GetString("UserName") ?? "Bilinmeyen Kullanıcı";
                 int? currentId = HttpContext.Session.GetInt32("UserId");
 
-                _context.SystemLogs.Add(new SystemLog
-                {
-                    Timestamp = DateTime.Now,
-                    // MESAJIN BAŞINA İSMİ EKLEDİK:
-                    Message = $"[{fullName}] - Hata: {ex.Message}",
-                    StackTrace = ex.StackTrace,
-                    UserId = currentId?.ToString(),
-                    IpAddress = HttpContext.Connection.RemoteIpAddress?.ToString(),
-                    Level = "Error"
-                });
+                await _logService.HataLogYazAsync(ex);
                 await _context.SaveChangesAsync();
                 TempData["HataMesaji"] = "Başvuru kaydedilirken beklenmeyen bir hata oluştu.";
                 return RedirectToPage();
@@ -4202,6 +4190,7 @@ namespace ATOSIS.Pages
             }
             return RedirectToPage();
         }
+        
         private bool IsValidFile(IFormFile? file)
         {
             if (file == null || file.Length == 0) return false;
@@ -4338,15 +4327,7 @@ namespace ATOSIS.Pages
                 string fullName = HttpContext.Session.GetString("UserName") ?? "Bilinmeyen Kullanıcı";
                 int? currentId = HttpContext.Session.GetInt32("UserId");
 
-                _context.SystemLogs.Add(new SystemLog
-                {
-                    Timestamp = DateTime.Now,
-                    Message = $"[{fullName}] - Hata: {ex.Message}",
-                    StackTrace = ex.StackTrace,
-                    UserId = currentId?.ToString(),
-                    IpAddress = HttpContext.Connection.RemoteIpAddress?.ToString(),
-                    Level = "Error"
-                });
+                await _logService.HataLogYazAsync(ex);
                 await _context.SaveChangesAsync();
                 return BadRequest("Detaylar yüklenirken bir hata oluştu.");
             }

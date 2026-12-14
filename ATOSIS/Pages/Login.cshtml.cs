@@ -263,7 +263,22 @@ namespace ATOSIS.Pages
                 var user = await _context.Kullanicilar
                     .FirstOrDefaultAsync(u => u.Email == fullEmail && u.Aktif);
 
-                if (user == null || user.SifreHash != Password)
+                bool sifreDogru = false;
+                if (user != null && !string.IsNullOrEmpty(user.SifreHash))
+                {
+                    if (user.SifreHash.StartsWith("$2"))
+                    {
+                        sifreDogru = BCrypt.Net.BCrypt.Verify(Password, user.SifreHash);
+                    }
+                    else if (user.SifreHash == Password)
+                    {
+                        sifreDogru = true;
+                        user.SifreHash = BCrypt.Net.BCrypt.HashPassword(Password);
+                        await _context.SaveChangesAsync();
+                    }
+                }
+
+                if (user == null || !sifreDogru)
                 {
                     failedCount++;
                     HttpContext.Session.SetInt32(SessionFailedCountKey, failedCount);

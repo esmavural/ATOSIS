@@ -716,15 +716,16 @@ body.sidebar-closed .main-content {
     }
 
 /* Sidebar - Ferah beyaz yüzey, yumuþak aktif seçim */
+/* Sidebar - Yumuþak Buz Mavisi */
 .sidebar {
     position: fixed;
     left: 0;
     top: 0;
     width: 280px;
     height: 100vh;
-    background: #ffffff;
-    border-right: 1px solid var(--surface-border);
-    box-shadow: 2px 0 16px rgba(15, 23, 42, 0.03);
+    background: linear-gradient(180deg, #e9eff8 0%, #f1f5fb 100%);
+    border-right: 1px solid #d5e0ee;
+    box-shadow: 2px 0 16px rgba(15, 23, 42, 0.05);
     transition: left 0.3s ease;
     z-index: 1000;
     padding: 20px 12px 24px 12px;
@@ -738,7 +739,7 @@ body.sidebar-closed .main-content {
 .sidebar-header {
     padding: 4px 6px 16px 6px;
     margin-bottom: 12px;
-    border-bottom: 1px solid var(--surface-border);
+    border-bottom: 1px solid #d5e0ee;
 }
 
 .role-selector {
@@ -746,8 +747,8 @@ body.sidebar-closed .main-content {
 }
 
 .role-dropdown {
-    background: #f8fafc;
-    border: 1px solid #dbe3ef;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
     color: var(--text-main);
     width: 100%;
     padding: 10px 30px 10px 12px;
@@ -763,8 +764,8 @@ body.sidebar-closed .main-content {
 }
 
     .role-dropdown:hover {
-        background-color: #f1f5f9;
-        border-color: #cbd5e1;
+        background-color: #f8fafc;
+        border-color: #94a3b8;
     }
 
     .role-dropdown option {
@@ -788,7 +789,7 @@ body.sidebar-closed .main-content {
         display: flex;
         align-items: center;
         padding: 11px 14px;
-        color: #475569 !important;
+        color: #334155 !important;
         text-decoration: none;
         font-size: 14px;
         font-weight: 500;
@@ -798,7 +799,7 @@ body.sidebar-closed .main-content {
     }
 
         .sidebar-menu a:hover {
-            background: #f1f5f9;
+            background: rgba(26, 54, 93, 0.08);
             color: var(--primary-color) !important;
             padding-left: 18px;
         }
