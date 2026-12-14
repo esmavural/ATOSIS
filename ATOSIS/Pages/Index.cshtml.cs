@@ -1207,10 +1207,10 @@ namespace ATOSIS.Pages
             if (!CurrentUserIsSuperUser()) return Forbid();
             var userExists = await _context.Kullanicilar.AnyAsync(u => u.Id == kullaniciId);
             if (!userExists) return RedirectToPage();
-            var exists = await _context.Kullanici_Roller.AnyAsync(x => x.KullaniciId == kullaniciId && x.RolId == 6);
+            var exists = await _context.Kullanici_Roller.AnyAsync(x => x.KullaniciId == kullaniciId && x.RolId == 5);
             if (!exists)
             {
-                _context.Kullanici_Roller.Add(new Kullanici_Roller { KullaniciId = kullaniciId, RolId = 6 });
+                _context.Kullanici_Roller.Add(new Kullanici_Roller { KullaniciId = kullaniciId, RolId = 5 });
                 await _context.SaveChangesAsync();
                 await _logService.LogYazAsync(userId, "YONETICI_ROL_ATAMA", $"Kullanıcı ID:{kullaniciId} kişisine Sekreterya rolü verildi.");
             }
@@ -1506,7 +1506,7 @@ namespace ATOSIS.Pages
                 .ToListAsync();
             var teknikHesapIds = rolSatirlari
                 .GroupBy(x => x.KullaniciId)
-                .Where(g => g.All(x => x.RolId == 5 || x.RolId == 5)) 
+                .Where(g => g.All(x => x.RolId == 5 || x.RolId == 6)) 
                 .Select(g => g.Key)
                 .ToHashSet();
 
