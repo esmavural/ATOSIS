@@ -68,6 +68,7 @@ namespace ATOSIS.Pages
                 var token = _protector.Protect(payload, TimeSpan.FromMinutes(15));
                 var resetUrl = $"{Request.Scheme}://{Request.Host}/ResetPassword?token={Uri.EscapeDataString(token)}";
                 var adSoyad = $"{user.Ad} {user.Soyad}".Trim();
+
                 var result = await _emailService.SendPasswordResetLinkAsync(user.Email, adSoyad, resetUrl, HttpContext.RequestAborted);
                 if (!result.Success)
                 {
