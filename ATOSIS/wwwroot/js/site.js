@@ -96,6 +96,10 @@ function showView(viewName, pushHistory = true) {
         setupPagination('commissionDecisionsTable', 'pagination-decisions'); 
     } else if (viewName === 'all-users') {
         resetTableFilter('sekreteryaUsersTable');
+    } else if (viewName === 'profile') {
+        const curEl = document.getElementById('ownPwdCurrent');
+        if (curEl) curEl.value = '';
+        if (typeof resetOwnPasswordModal === 'function') resetOwnPasswordModal();
     }
 }
 
@@ -2528,25 +2532,274 @@ async function writeRevizeCevabi(faaliyetId, hedefKullaniciId = null) {
         confirmButtonText: 'Tamam'
     });
 }
-document.addEventListener('DOMContentLoaded', initializeSearchableSelects);
+function getAntiForgeryToken(containerSelector) {
+    const scope = containerSelector ? document.querySelector(containerSelector) : document;
+    const tokenInput = (scope && scope.querySelector('input[name="__RequestVerificationToken"]'))
+        || document.querySelector('input[name="__RequestVerificationToken"]');
+    return tokenInput ? tokenInput.value : '';
+}
+
+function showPwdModalAlert(elementId, type, message) {
+    const el = document.getElementById(elementId);
+    if (!el) return;
+    el.className = `alert alert-${type} small mb-3`;
+    el.textContent = message;
+}
+
+function hidePwdModalAlert(elementId) {
+    const el = document.getElementById(elementId);
+    if (!el) return;
+    el.className = 'alert d-none small mb-3';
+    el.textContent = '';
+}
+
+function resetOwnPasswordModal() {
+    hidePwdModalAlert('ownPwdAlert');
+    const step1 = document.getElementById('ownPwdStep1');
+    const step2 = document.getElementById('ownPwdStep2');
+    if (step1) step1.style.display = 'block';
+    if (step2) step2.style.display = 'none';
+    const otpEl = document.getElementById('ownPwdOtpCode');
+    const newEl = document.getElementById('ownPwdNew');
+    const confirmEl = document.getElementById('ownPwdConfirm');
+    if (otpEl) otpEl.value = '';
+    if (newEl) newEl.value = '';
+    if (confirmEl) confirmEl.value = '';
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    const ownModal = document.getElementById('changeOwnPasswordModal');
+    if (ownModal) {
+        ownModal.addEventListener('show.bs.modal', () => {
+            const curEl = document.getElementById('ownPwdCurrent');
+            if (curEl) curEl.value = '';
+            resetOwnPasswordModal();
+        });
+    }
+});
+
+async function sendOwnPasswordCode() {
+    hidePwdModalAlert('ownPwdAlert');
+    const currentPwd = document.getElementById('ownPwdCurrent')?.value || '';
+    const btn = document.getElementById('ownPwdSendCodeBtn');
+    if (!currentPwd.trim()) {
+        showPwdModalAlert('ownPwdAlert', 'danger', 'Lütfen mevcut şifrenizi girin.');
+        return;
+    }
+
+    if (btn) btn.disabled = true;
+    try {
+        const body = new URLSearchParams();
+        body.append('mevcutSifre', currentPwd);
+        const resp = await fetch('?handler=SendOwnPasswordCode', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+                'RequestVerificationToken': getAntiForgeryToken('#view-profile')
+            },
+            body: body.toString()
+        });
+        const data = await resp.json();
+        if (!data.ok) {
+            showPwdModalAlert('ownPwdAlert', 'danger', data.message || 'Doğrulama kodu gönderilemedi.');
+            return;
+        }
+
+        const step1 = document.getElementById('ownPwdStep1');
+        const step2 = document.getElementById('ownPwdStep2');
+        const infoEl = document.getElementById('ownPwdSentEmailInfo');
+        if (infoEl) infoEl.textContent = data.message || `${data.maskedEmail} adresine kod gönderildi.`;
+        if (step1) step1.style.display = 'none';
+        if (step2) step2.style.display = 'block';
+        document.getElementById('ownPwdOtpCode')?.focus();
+    } catch {
+        showPwdModalAlert('ownPwdAlert', 'danger', 'Sunucuya bağlanırken bir hata oluştu.');
+    } finally {
+        if (btn) btn.disabled = false;
+    }
+}
+
+async function submitOwnPasswordChange() {
+    hidePwdModalAlert('ownPwdAlert');
+    const kod = (document.getElementById('ownPwdOtpCode')?.value || '').trim();
+    const yeniSifre = document.getElementById('ownPwdNew')?.value || '';
+    const yeniSifreTekrar = document.getElementById('ownPwdConfirm')?.value || '';
+    const btn = document.getElementById('ownPwdSaveBtn');
+
+    if (kod.length !== 6) {
+        showPwdModalAlert('ownPwdAlert', 'danger', 'Lütfen 6 haneli doğrulama kodunu girin.');
+        return;
+    }
+    if (yeniSifre.length < 6) {
+        showPwdModalAlert('ownPwdAlert', 'danger', 'Yeni şifre en az 6 karakter olmalıdır.');
+        return;
+    }
+    if (yeniSifre !== yeniSifreTekrar) {
+        showPwdModalAlert('ownPwdAlert', 'danger', 'Yeni şifre ile tekrarı uyuşmuyor.');
+        return;
+    }
+
+    if (btn) btn.disabled = true;
+    try {
+        const body = new URLSearchParams();
+        body.append('kod', kod);
+        body.append('yeniSifre', yeniSifre);
+        body.append('yeniSifreTekrar', yeniSifreTekrar);
+        const resp = await fetch('?handler=VerifyOwnPasswordChange', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+                'RequestVerificationToken': getAntiForgeryToken('#view-profile')
+            },
+            body: body.toString()
+        });
+        const data = await resp.json();
+        if (!data.ok) {
+            showPwdModalAlert('ownPwdAlert', 'danger', data.message || 'Şifre güncellenemedi.');
+            return;
+        }
+
+        const curEl = document.getElementById('ownPwdCurrent');
+        if (curEl) curEl.value = '';
+        resetOwnPasswordModal();
+        Swal.fire({ icon: 'success', title: 'Başarılı', text: data.message, confirmButtonText: 'Tamam' });
+    } catch {
+        showPwdModalAlert('ownPwdAlert', 'danger', 'Şifre güncellenirken sunucu hatası oluştu.');
+    } finally {
+        if (btn) btn.disabled = false;
+    }
+}
+
+function resetAdminPasswordModalStep() {
+    hidePwdModalAlert('adminPwdAlert');
+    const step1 = document.getElementById('adminPwdStep1');
+    const step2 = document.getElementById('adminPwdStep2');
+    if (step1) step1.style.display = 'block';
+    if (step2) step2.style.display = 'none';
+    const otpEl = document.getElementById('adminPwdOtpCode');
+    const newEl = document.getElementById('adminPwdNew');
+    const confirmEl = document.getElementById('adminPwdConfirm');
+    if (otpEl) otpEl.value = '';
+    if (newEl) newEl.value = '';
+    if (confirmEl) confirmEl.value = '';
+}
+
 function openAdminChangePasswordModal(btn) {
-    const userId = btn.getAttribute('data-user-id');
+    hidePwdModalAlert('adminPwdAlert');
+    const userId = btn.getAttribute('data-user-id') || '';
     const userName = btn.getAttribute('data-user-name') || '';
     const userEmail = btn.getAttribute('data-user-email') || '';
 
     const idEl = document.getElementById('adminPwdTargetUserId');
     const infoEl = document.getElementById('adminPwdTargetInfo');
-    const newEl = document.getElementById('adminPwdNew');
-    const confirmEl = document.getElementById('adminPwdConfirm');
+    const secretEl = document.getElementById('adminPwdConfirmSecret');
 
-    if (idEl) idEl.value = userId || '';
+    if (idEl) idEl.value = userId;
     if (infoEl) infoEl.textContent = userEmail ? `${userName} (${userEmail})` : userName;
-    if (newEl) newEl.value = '';
-    if (confirmEl) confirmEl.value = '';
+    if (secretEl) secretEl.value = '';
+    resetAdminPasswordModalStep();
 
     const modalEl = document.getElementById('adminChangePasswordModal');
     if (modalEl) {
         const modal = bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl);
         modal.show();
+    }
+}
+
+async function sendAdminPasswordCode() {
+    hidePwdModalAlert('adminPwdAlert');
+    const targetUserId = document.getElementById('adminPwdTargetUserId')?.value || '';
+    const adminOnaySifresi = document.getElementById('adminPwdConfirmSecret')?.value || '';
+    const btn = document.getElementById('adminPwdSendCodeBtn');
+
+    if (!adminOnaySifresi.trim()) {
+        showPwdModalAlert('adminPwdAlert', 'danger', 'Devam etmek için kendi Süper Kullanıcı şifrenizi girin.');
+        return;
+    }
+
+    if (btn) btn.disabled = true;
+    try {
+        const body = new URLSearchParams();
+        body.append('targetUserId', targetUserId);
+        body.append('adminOnaySifresi', adminOnaySifresi);
+        const resp = await fetch('?handler=SendAdminPasswordCode', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+                'RequestVerificationToken': getAntiForgeryToken('#adminChangePasswordModal')
+            },
+            body: body.toString()
+        });
+        const data = await resp.json();
+        if (!data.ok) {
+            showPwdModalAlert('adminPwdAlert', 'danger', data.message || 'Doğrulama kodu gönderilemedi.');
+            return;
+        }
+
+        const step1 = document.getElementById('adminPwdStep1');
+        const step2 = document.getElementById('adminPwdStep2');
+        const infoEl = document.getElementById('adminPwdSentEmailInfo');
+        if (infoEl) infoEl.textContent = data.message || `${data.maskedEmail} adresine kod gönderildi.`;
+        if (step1) step1.style.display = 'none';
+        if (step2) step2.style.display = 'block';
+        document.getElementById('adminPwdOtpCode')?.focus();
+    } catch {
+        showPwdModalAlert('adminPwdAlert', 'danger', 'Sunucuya bağlanırken bir hata oluştu.');
+    } finally {
+        if (btn) btn.disabled = false;
+    }
+}
+
+async function submitAdminPasswordChange() {
+    hidePwdModalAlert('adminPwdAlert');
+    const targetUserId = document.getElementById('adminPwdTargetUserId')?.value || '';
+    const kod = (document.getElementById('adminPwdOtpCode')?.value || '').trim();
+    const yeniSifre = document.getElementById('adminPwdNew')?.value || '';
+    const yeniSifreTekrar = document.getElementById('adminPwdConfirm')?.value || '';
+    const btn = document.getElementById('adminPwdSaveBtn');
+
+    if (kod.length !== 6) {
+        showPwdModalAlert('adminPwdAlert', 'danger', 'Lütfen kullanıcıya gönderilen 6 haneli doğrulama kodunu girin.');
+        return;
+    }
+    if (yeniSifre.length < 6) {
+        showPwdModalAlert('adminPwdAlert', 'danger', 'Yeni şifre en az 6 karakter olmalıdır.');
+        return;
+    }
+    if (yeniSifre !== yeniSifreTekrar) {
+        showPwdModalAlert('adminPwdAlert', 'danger', 'Yeni şifre ile tekrarı uyuşmuyor.');
+        return;
+    }
+
+    if (btn) btn.disabled = true;
+    try {
+        const body = new URLSearchParams();
+        body.append('targetUserId', targetUserId);
+        body.append('kod', kod);
+        body.append('yeniSifre', yeniSifre);
+        body.append('yeniSifreTekrar', yeniSifreTekrar);
+        const resp = await fetch('?handler=VerifyAdminPasswordChange', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+                'RequestVerificationToken': getAntiForgeryToken('#adminChangePasswordModal')
+            },
+            body: body.toString()
+        });
+        const data = await resp.json();
+        if (!data.ok) {
+            showPwdModalAlert('adminPwdAlert', 'danger', data.message || 'Şifre güncellenemedi.');
+            return;
+        }
+
+        const modalEl = document.getElementById('adminChangePasswordModal');
+        if (modalEl) {
+            (bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl)).hide();
+        }
+        Swal.fire({ icon: 'success', title: 'Başarılı', text: data.message, confirmButtonText: 'Tamam' });
+    } catch {
+        showPwdModalAlert('adminPwdAlert', 'danger', 'Şifre güncellenirken sunucu hatası oluştu.');
+    } finally {
+        if (btn) btn.disabled = false;
     }
 }

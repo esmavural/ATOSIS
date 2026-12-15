@@ -30,6 +30,7 @@ namespace ATOSIS.Pages
         private readonly ILogger<IndexModel> _logger;
         private readonly IWebHostEnvironment _environment;
         private readonly IYoksisService _yoksisService;
+        private readonly IEmailService _emailService;
         private static readonly JsonSerializerOptions _jsonOptions = new(JsonSerializerDefaults.Web);
 
         private static string NormalizeYoksisAramaMetni(string adSoyad)
@@ -153,6 +154,8 @@ namespace ATOSIS.Pages
         public string UserName { get; set; } = "";
         public string UserUnvan { get; set; } = "";
         public string UserRole { get; set; } = "";
+
+        public Kullanici? CurrentUserProfile { get; set; }
         public bool IsSuperUser { get; set; } = false;
         public List<SystemLog> SystemLogs { get; set; } = new();
         public List<SistemLog> SistemLoglariListesi { get; set; } = new();
@@ -227,7 +230,14 @@ namespace ATOSIS.Pages
         public string HataMesaji { get; set; } = string.Empty;
         public List<KomisyonUye> KomisyonUyeleriListesi { get; set; } = new List<KomisyonUye>();
 
-        public IndexModel(ILogService logService, IBildirimService bildirimService, AppDbContext context, ILogger<IndexModel> logger, IWebHostEnvironment environment, IYoksisService yoksisService)
+        public IndexModel(
+            ILogService logService,
+            IBildirimService bildirimService,
+            AppDbContext context,
+            ILogger<IndexModel> logger,
+            IWebHostEnvironment environment,
+            IYoksisService yoksisService,
+            IEmailService emailService)
         {
             _logService = logService;
             _bildirimService = bildirimService;
@@ -235,6 +245,7 @@ namespace ATOSIS.Pages
             _logger = logger;
             _environment = environment;
             _yoksisService = yoksisService;
+            _emailService = emailService;
         }
         private async Task LoadSurecTakvimiAsync(int? donemId = null)
         {
@@ -371,6 +382,12 @@ namespace ATOSIS.Pages
             UserName = HttpContext.Session.GetString("UserName") ?? "";
             UserUnvan = HttpContext.Session.GetString("UserUnvan") ?? "";
             UserRole = HttpContext.Session.GetString("SelectedRolAdi") ?? "Rol Bilgisi Yok";
+            CurrentUserProfile = await _context.Kullanicilar
+    .AsNoTracking()
+    .Include(u => u.Unvan)
+    .Include(u => u.Fakultesi)
+    .Include(u => u.Bolum)
+    .FirstOrDefaultAsync(u => u.Id == userId.Value);
 
             IsSekreteryaRole = selectedRolId == 5 || UserRole.Contains("Sekreterya", StringComparison.OrdinalIgnoreCase);
             IsYetkiliRole = selectedRolId == 2 || UserRole.Contains("Yetkili", StringComparison.OrdinalIgnoreCase);
@@ -1236,109 +1253,301 @@ namespace ATOSIS.Pages
             }
             return RedirectToPage();
         }
-        public async Task<IActionResult> OnPostChangeOwnPasswordAsync(string mevcutSifre, string yeniSifre, string yeniSifreTekrar)
+        private static string MaskEmailAddress(string? email)
+        {
+            if (string.IsNullOrWhiteSpace(email) || !email.Contains('@'))
+                return "kayıtlı e-posta";
+
+            var parts = email.Split('@', 2);
+            var name = parts[0];
+            var domain = parts[1];
+            var visible = name.Length <= 2 ? name[..1] : name[..2];
+            return $"{visible}***@{domain}";
+        }
+
+        private static bool VerifyPasswordValue(string rawPassword, string? storedHash)
+        {
+            if (string.IsNullOrEmpty(storedHash)) return false;
+            if (storedHash.StartsWith("$2"))
+                return BCrypt.Net.BCrypt.Verify(rawPassword, storedHash);
+            return storedHash == rawPassword;
+        }
+
+        public async Task<IActionResult> OnPostSendOwnPasswordCodeAsync(string mevcutSifre)
         {
             var userId = HttpContext.Session.GetInt32("UserId");
-            if (!userId.HasValue) return RedirectToPage("/Login");
+            if (!userId.HasValue)
+                return new JsonResult(new { ok = false, message = "Oturumunuz sona ermiş. Lütfen tekrar giriş yapın." });
 
             if (HttpContext.Session.GetInt32("OriginalUserId").HasValue)
-            {
-                TempData["HataMesaji"] = "Kullanıcı simülasyonu aktifken şifre değiştirilemez.";
-                return RedirectToPage();
-            }
+                return new JsonResult(new { ok = false, message = "Kullanıcı simülasyonu aktifken şifre değiştirilemez." });
 
             mevcutSifre ??= "";
+            if (string.IsNullOrWhiteSpace(mevcutSifre))
+                return new JsonResult(new { ok = false, message = "Lütfen mevcut şifrenizi girin." });
+
+            var user = await _context.Kullanicilar.FindAsync(userId.Value);
+            if (user == null)
+                return new JsonResult(new { ok = false, message = "Kullanıcı bulunamadı." });
+
+            if (!VerifyPasswordValue(mevcutSifre, user.SifreHash))
+                return new JsonResult(new { ok = false, message = "Mevcut şifreniz hatalı." });
+
+            if (string.IsNullOrWhiteSpace(user.Email))
+                return new JsonResult(new { ok = false, message = "Hesabınızda kayıtlı bir e-posta adresi bulunamadı." });
+
+            var code = System.Security.Cryptography.RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
+            HttpContext.Session.SetString("PwdOtpCode", code);
+            HttpContext.Session.SetString("PwdOtpExpiresUtc", DateTime.UtcNow.AddMinutes(10).ToString("O"));
+            HttpContext.Session.SetInt32("PwdOtpAttempts", 0);
+            HttpContext.Session.SetInt32("PwdOtpVerifiedUserId", user.Id);
+
+            var adSoyad = $"{user.Ad} {user.Soyad}".Trim();
+            var mailResult = await _emailService.SendPasswordResetCodeAsync(user.Email, adSoyad, code, HttpContext.RequestAborted);
+            if (!mailResult.Success)
+            {
+                HttpContext.Session.Remove("PwdOtpCode");
+                HttpContext.Session.Remove("PwdOtpExpiresUtc");
+                HttpContext.Session.Remove("PwdOtpAttempts");
+                HttpContext.Session.Remove("PwdOtpVerifiedUserId");
+                return new JsonResult(new { ok = false, message = mailResult.ErrorMessage ?? "Doğrulama e-postası gönderilemedi." });
+            }
+
+            var masked = MaskEmailAddress(user.Email);
+            return new JsonResult(new
+            {
+                ok = true,
+                maskedEmail = masked,
+                devCode = mailResult.DevCodePreview,
+                message = string.IsNullOrWhiteSpace(mailResult.DevCodePreview)
+                    ? $"{masked} adresine 6 haneli doğrulama kodu gönderildi."
+                    : $"SMTP tanımlı olmadığı için test modu aktif. Doğrulama kodunuz: {mailResult.DevCodePreview}"
+            });
+        }
+
+        public async Task<IActionResult> OnPostVerifyOwnPasswordChangeAsync(string kod, string yeniSifre, string yeniSifreTekrar)
+        {
+            var userId = HttpContext.Session.GetInt32("UserId");
+            if (!userId.HasValue)
+                return new JsonResult(new { ok = false, message = "Oturumunuz sona ermiş. Lütfen tekrar giriş yapın." });
+
+            if (HttpContext.Session.GetInt32("OriginalUserId").HasValue)
+                return new JsonResult(new { ok = false, message = "Kullanıcı simülasyonu aktifken şifre değiştirilemez." });
+
+            kod = (kod ?? "").Trim();
             yeniSifre ??= "";
             yeniSifreTekrar ??= "";
 
-            if (string.IsNullOrWhiteSpace(mevcutSifre) || yeniSifre.Length < 6 || yeniSifre.Length > 128)
-            {
-                TempData["HataMesaji"] = "Yeni şifreniz en az 6 karakter olmalıdır.";
-                return RedirectToPage();
-            }
+            if (kod.Length != 6 || !kod.All(char.IsDigit))
+                return new JsonResult(new { ok = false, message = "Lütfen e-posta adresinize gönderilen 6 haneli kodu girin." });
+
+            if (yeniSifre.Length < 6 || yeniSifre.Length > 128)
+                return new JsonResult(new { ok = false, message = "Yeni şifreniz en az 6 karakter olmalıdır." });
 
             if (yeniSifre != yeniSifreTekrar)
+                return new JsonResult(new { ok = false, message = "Yeni şifre ile tekrarı uyuşmuyor." });
+
+            var otpUserId = HttpContext.Session.GetInt32("PwdOtpVerifiedUserId");
+            var savedCode = HttpContext.Session.GetString("PwdOtpCode");
+            var expiresRaw = HttpContext.Session.GetString("PwdOtpExpiresUtc");
+            var attempts = HttpContext.Session.GetInt32("PwdOtpAttempts") ?? 0;
+
+            if (!otpUserId.HasValue || otpUserId.Value != userId.Value || string.IsNullOrEmpty(savedCode) || string.IsNullOrEmpty(expiresRaw))
+                return new JsonResult(new { ok = false, message = "Aktif bir doğrulama kodu bulunamadı. Lütfen yeniden kod isteyin." });
+
+            if (!DateTime.TryParse(expiresRaw, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var expiresUtc) || DateTime.UtcNow > expiresUtc)
             {
-                TempData["HataMesaji"] = "Yeni şifre ile tekrarı uyuşmuyor.";
-                return RedirectToPage();
+                HttpContext.Session.Remove("PwdOtpCode");
+                HttpContext.Session.Remove("PwdOtpExpiresUtc");
+                HttpContext.Session.Remove("PwdOtpAttempts");
+                HttpContext.Session.Remove("PwdOtpVerifiedUserId");
+                return new JsonResult(new { ok = false, message = "Doğrulama kodunun süresi doldu. Lütfen yeni kod gönderin." });
             }
 
-            if (mevcutSifre == yeniSifre)
+            if (attempts >= 5)
             {
-                TempData["HataMesaji"] = "Yeni şifreniz mevcut şifrenizle aynı olamaz.";
-                return RedirectToPage();
+                HttpContext.Session.Remove("PwdOtpCode");
+                HttpContext.Session.Remove("PwdOtpExpiresUtc");
+                HttpContext.Session.Remove("PwdOtpAttempts");
+                HttpContext.Session.Remove("PwdOtpVerifiedUserId");
+                return new JsonResult(new { ok = false, message = "Çok fazla hatalı kod denemesi yapıldı. Lütfen yeni kod gönderin." });
+            }
+
+            if (!string.Equals(kod, savedCode, StringComparison.Ordinal))
+            {
+                attempts++;
+                HttpContext.Session.SetInt32("PwdOtpAttempts", attempts);
+                if (attempts >= 5)
+                {
+                    HttpContext.Session.Remove("PwdOtpCode");
+                    HttpContext.Session.Remove("PwdOtpExpiresUtc");
+                    HttpContext.Session.Remove("PwdOtpAttempts");
+                    HttpContext.Session.Remove("PwdOtpVerifiedUserId");
+                    return new JsonResult(new { ok = false, message = "5 kez hatalı kod girildi. Lütfen yeni kod gönderin." });
+                }
+                return new JsonResult(new { ok = false, message = $"Doğrulama kodu hatalı. Kalan deneme hakkı: {5 - attempts}" });
             }
 
             var user = await _context.Kullanicilar.FindAsync(userId.Value);
             if (user == null)
-            {
-                TempData["HataMesaji"] = "Kullanıcı bulunamadı.";
-                return RedirectToPage();
-            }
+                return new JsonResult(new { ok = false, message = "Kullanıcı bulunamadı." });
 
-            bool mevcutDogru = false;
-            if (!string.IsNullOrEmpty(user.SifreHash))
-            {
-                if (user.SifreHash.StartsWith("$2"))
-                    mevcutDogru = BCrypt.Net.BCrypt.Verify(mevcutSifre, user.SifreHash);
-                else
-                    mevcutDogru = (user.SifreHash == mevcutSifre);
-            }
-
-            if (!mevcutDogru)
-            {
-                TempData["HataMesaji"] = "Mevcut şifreniz hatalı.";
-                return RedirectToPage();
-            }
+            if (VerifyPasswordValue(yeniSifre, user.SifreHash))
+                return new JsonResult(new { ok = false, message = "Yeni şifreniz mevcut şifrenizle aynı olamaz." });
 
             user.SifreHash = BCrypt.Net.BCrypt.HashPassword(yeniSifre);
             await _context.SaveChangesAsync();
 
-            await _logService.LogYazAsync(user.Id, "SIFRE_DEGISTIRME", "Kullanıcı kendi şifresini güncelledi.", "Kullanicilar", user.Id);
-            TempData["BasariMesaji"] = "Şifreniz başarıyla güncellendi.";
-            return RedirectToPage();
+            HttpContext.Session.Remove("PwdOtpCode");
+            HttpContext.Session.Remove("PwdOtpExpiresUtc");
+            HttpContext.Session.Remove("PwdOtpAttempts");
+            HttpContext.Session.Remove("PwdOtpVerifiedUserId");
+
+            await _logService.LogYazAsync(user.Id, "SIFRE_DEGISTIRME", "Kullanıcı e-posta doğrulaması ile kendi şifresini güncelledi.", "Kullanicilar", user.Id);
+            return new JsonResult(new { ok = true, message = "Şifreniz başarıyla güncellendi. Bir sonraki girişinizde yeni şifrenizi kullanabilirsiniz." });
         }
 
-        public async Task<IActionResult> OnPostAdminChangeUserPasswordAsync(int targetUserId, string yeniSifre, string yeniSifreTekrar)
+        public async Task<IActionResult> OnPostSendAdminPasswordCodeAsync(int targetUserId, string adminOnaySifresi)
         {
             var adminUserId = HttpContext.Session.GetInt32("UserId");
-            if (!CurrentUserIsSuperUser()) return Forbid();
+            if (!CurrentUserIsSuperUser() || !adminUserId.HasValue)
+                return new JsonResult(new { ok = false, message = "Bu işlem için Süper Kullanıcı yetkisi gereklidir." });
 
+            adminOnaySifresi ??= "";
+            if (string.IsNullOrWhiteSpace(adminOnaySifresi))
+                return new JsonResult(new { ok = false, message = "Devam etmek için kendi Süper Kullanıcı şifrenizi girmelisiniz." });
+
+            var adminUser = await _context.Kullanicilar.FindAsync(adminUserId.Value);
+            if (adminUser == null || !VerifyPasswordValue(adminOnaySifresi, adminUser.SifreHash))
+                return new JsonResult(new { ok = false, message = "Girdiğiniz Süper Kullanıcı şifresi hatalı." });
+
+            var targetUser = await _context.Kullanicilar.FindAsync(targetUserId);
+            if (targetUser == null)
+                return new JsonResult(new { ok = false, message = "Hedef kullanıcı bulunamadı." });
+
+            if (string.IsNullOrWhiteSpace(targetUser.Email))
+                return new JsonResult(new { ok = false, message = "Hedef kullanıcının kayıtlı e-posta adresi bulunamadığı için doğrulama kodu gönderilemiyor." });
+
+            var code = System.Security.Cryptography.RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
+            HttpContext.Session.SetString("AdminPwdOtpCode", code);
+            HttpContext.Session.SetString("AdminPwdOtpExpiresUtc", DateTime.UtcNow.AddMinutes(10).ToString("O"));
+            HttpContext.Session.SetInt32("AdminPwdOtpAttempts", 0);
+            HttpContext.Session.SetInt32("AdminPwdOtpTargetUserId", targetUser.Id);
+            HttpContext.Session.SetInt32("AdminPwdOtpAdminUserId", adminUser.Id);
+
+            var targetAdSoyad = $"{targetUser.Ad} {targetUser.Soyad}".Trim();
+            var mailResult = await _emailService.SendPasswordResetCodeAsync(targetUser.Email, targetAdSoyad, code, HttpContext.RequestAborted);
+            if (!mailResult.Success)
+            {
+                HttpContext.Session.Remove("AdminPwdOtpCode");
+                HttpContext.Session.Remove("AdminPwdOtpExpiresUtc");
+                HttpContext.Session.Remove("AdminPwdOtpAttempts");
+                HttpContext.Session.Remove("AdminPwdOtpTargetUserId");
+                HttpContext.Session.Remove("AdminPwdOtpAdminUserId");
+                return new JsonResult(new { ok = false, message = mailResult.ErrorMessage ?? "Kullanıcıya doğrulama e-postası gönderilemedi." });
+            }
+
+            var masked = MaskEmailAddress(targetUser.Email);
+            return new JsonResult(new
+            {
+                ok = true,
+                maskedEmail = masked,
+                devCode = mailResult.DevCodePreview,
+                message = string.IsNullOrWhiteSpace(mailResult.DevCodePreview)
+                    ? $"Kullanıcının ({masked}) e-posta adresine 6 haneli doğrulama kodu gönderildi."
+                    : $"SMTP tanımlı olmadığı için test modu aktif. Kullanıcı ({masked}) için doğrulama kodu: {mailResult.DevCodePreview}"
+            });
+        }
+
+        public async Task<IActionResult> OnPostVerifyAdminPasswordChangeAsync(int targetUserId, string kod, string yeniSifre, string yeniSifreTekrar)
+        {
+            var adminUserId = HttpContext.Session.GetInt32("UserId");
+            if (!CurrentUserIsSuperUser() || !adminUserId.HasValue)
+                return new JsonResult(new { ok = false, message = "Bu işlem için Süper Kullanıcı yetkisi gereklidir." });
+
+            kod = (kod ?? "").Trim();
             yeniSifre ??= "";
             yeniSifreTekrar ??= "";
 
+            if (kod.Length != 6 || !kod.All(char.IsDigit))
+                return new JsonResult(new { ok = false, message = "Lütfen kullanıcıya gönderilen 6 haneli doğrulama kodunu girin." });
+
             if (yeniSifre.Length < 6 || yeniSifre.Length > 128)
-            {
-                TempData["HataMesaji"] = "Yeni şifre en az 6 karakter olmalıdır.";
-                return RedirectToPage();
-            }
+                return new JsonResult(new { ok = false, message = "Yeni şifre en az 6 karakter olmalıdır." });
 
             if (yeniSifre != yeniSifreTekrar)
+                return new JsonResult(new { ok = false, message = "Yeni şifre ile tekrarı uyuşmuyor." });
+
+            var savedTargetId = HttpContext.Session.GetInt32("AdminPwdOtpTargetUserId");
+            var savedAdminId = HttpContext.Session.GetInt32("AdminPwdOtpAdminUserId");
+            var savedCode = HttpContext.Session.GetString("AdminPwdOtpCode");
+            var expiresRaw = HttpContext.Session.GetString("AdminPwdOtpExpiresUtc");
+            var attempts = HttpContext.Session.GetInt32("AdminPwdOtpAttempts") ?? 0;
+
+            if (!savedTargetId.HasValue || savedTargetId.Value != targetUserId ||
+                !savedAdminId.HasValue || savedAdminId.Value != adminUserId.Value ||
+                string.IsNullOrEmpty(savedCode) || string.IsNullOrEmpty(expiresRaw))
             {
-                TempData["HataMesaji"] = "Yeni şifre ile tekrarı uyuşmuyor.";
-                return RedirectToPage();
+                return new JsonResult(new { ok = false, message = "Bu kullanıcı için aktif bir doğrulama kodu bulunamadı. Lütfen yeniden kod gönderin." });
+            }
+
+            if (!DateTime.TryParse(expiresRaw, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var expiresUtc) || DateTime.UtcNow > expiresUtc)
+            {
+                HttpContext.Session.Remove("AdminPwdOtpCode");
+                HttpContext.Session.Remove("AdminPwdOtpExpiresUtc");
+                HttpContext.Session.Remove("AdminPwdOtpAttempts");
+                HttpContext.Session.Remove("AdminPwdOtpTargetUserId");
+                HttpContext.Session.Remove("AdminPwdOtpAdminUserId");
+                return new JsonResult(new { ok = false, message = "Doğrulama kodunun süresi doldu. Lütfen yeni kod gönderin." });
+            }
+
+            if (attempts >= 5)
+            {
+                HttpContext.Session.Remove("AdminPwdOtpCode");
+                HttpContext.Session.Remove("AdminPwdOtpExpiresUtc");
+                HttpContext.Session.Remove("AdminPwdOtpAttempts");
+                HttpContext.Session.Remove("AdminPwdOtpTargetUserId");
+                HttpContext.Session.Remove("AdminPwdOtpAdminUserId");
+                return new JsonResult(new { ok = false, message = "Çok fazla hatalı kod denemesi yapıldı. Lütfen yeni kod gönderin." });
+            }
+
+            if (!string.Equals(kod, savedCode, StringComparison.Ordinal))
+            {
+                attempts++;
+                HttpContext.Session.SetInt32("AdminPwdOtpAttempts", attempts);
+                if (attempts >= 5)
+                {
+                    HttpContext.Session.Remove("AdminPwdOtpCode");
+                    HttpContext.Session.Remove("AdminPwdOtpExpiresUtc");
+                    HttpContext.Session.Remove("AdminPwdOtpAttempts");
+                    HttpContext.Session.Remove("AdminPwdOtpTargetUserId");
+                    HttpContext.Session.Remove("AdminPwdOtpAdminUserId");
+                    return new JsonResult(new { ok = false, message = "5 kez hatalı kod girildi. Lütfen yeni kod gönderin." });
+                }
+                return new JsonResult(new { ok = false, message = $"Doğrulama kodu hatalı. Kalan deneme hakkı: {5 - attempts}" });
             }
 
             var targetUser = await _context.Kullanicilar.FindAsync(targetUserId);
             if (targetUser == null)
-            {
-                TempData["HataMesaji"] = "Hedef kullanıcı bulunamadı.";
-                return RedirectToPage();
-            }
+                return new JsonResult(new { ok = false, message = "Hedef kullanıcı bulunamadı." });
 
             targetUser.SifreHash = BCrypt.Net.BCrypt.HashPassword(yeniSifre);
             await _context.SaveChangesAsync();
 
+            HttpContext.Session.Remove("AdminPwdOtpCode");
+            HttpContext.Session.Remove("AdminPwdOtpExpiresUtc");
+            HttpContext.Session.Remove("AdminPwdOtpAttempts");
+            HttpContext.Session.Remove("AdminPwdOtpTargetUserId");
+            HttpContext.Session.Remove("AdminPwdOtpAdminUserId");
+
             await _logService.LogYazAsync(
                 adminUserId,
                 "YONETICI_SIFRE_DEGISTIRME",
-                $"Yönetici, {targetUser.Email} (ID:{targetUser.Id}) kullanıcısının şifresini güncelledi.",
+                $"Süper Kullanıcı, {targetUser.Email} (ID:{targetUser.Id}) kullanıcısının şifresini e-posta doğrulaması ile güncelledi.",
                 "Kullanicilar",
                 targetUser.Id);
 
-            var adSoyad = HtmlEncoder.Default.Encode((targetUser.Ad + " " + targetUser.Soyad).Trim());
-            TempData["BasariMesaji"] = $"{adSoyad} kullanıcısının şifresi başarıyla güncellendi.";
-            return RedirectToPage();
+            var adSoyad = (targetUser.Ad + " " + targetUser.Soyad).Trim(); return new JsonResult(new { ok = true, message = $"{adSoyad} kullanıcısının şifresi başarıyla güncellendi." });
         }
 
         private static string? NormalizeYardimciUrl(string? url)

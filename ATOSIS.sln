@@ -1,7 +1,7 @@
 ﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 18
-VisualStudioVersion = 18.14.12504.191 insiders
+VisualStudioVersion = 18.14.12504.191
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ATOSIS", "ATOSIS\ATOSIS.csproj", "{28736248-07AF-405B-9870-606EAA07945B}"
 EndProject

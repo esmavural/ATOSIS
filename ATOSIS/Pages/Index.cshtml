@@ -145,7 +145,7 @@
                     </div>
                 </div>
             </div>
-            <div class="user-profile-wrapper">
+            <div class="user-profile-wrapper" onclick="showView('profile')" style="cursor: pointer;" title="Profilim ve Şifre İşlemleri">
                 <div class="user-profile-icon">
                     <i class="bi bi-person-circle"></i>
                 </div>
@@ -157,14 +157,7 @@
                     }
                 </div>
             </div>
-            <button type="button"
-                    class="btn btn-sm btn-outline-light ms-2"
-                    data-bs-toggle="modal"
-                    data-bs-target="#changeOwnPasswordModal"
-                    title="Şifremi Değiştir">
-                <i class="bi bi-key me-1"></i> Şifre Değiştir
-            </button>
-            <form method="post" asp-page-handler="Logout" style="margin: 0; margin-left: 10px;">
+            <form method="post" asp-page-handler="Logout" style="margin: 0; margin-left: 15px;">
                 <button type="submit" class="logout-btn">Çıkış</button>
             </form>
         </div>
@@ -224,6 +217,7 @@
             }
 
             <li><a onclick="showView('help')" id="link-help">Yardımcı Bilgiler / Formlar</a></li>
+            <li><a onclick="showView('profile')" id="link-profile">Profilim</a></li>
 
             @if (Model.IsSuperUser)
             {
@@ -1582,18 +1576,7 @@
                                     <th>Bölüm</th>
                                     <th>Roller</th>
                                     <th>Aktif</th>
-                                    <thead class="table-light">
-                                        <tr>
-                                            <th>Ad Soyad</th>
-                                            <th>E-posta</th>
-                                            <th>Unvan</th>
-                                            <th>Fakülte</th>
-                                            <th>Bölüm</th>
-                                            <th>Roller</th>
-                                            <th>Aktif</th>
-                                            <th class="text-center" style="width:190px;">İşlemler</th>  
-                                        </tr>
-                                    </thead>
+                                    <th class="text-center" style="width:190px;">İşlemler</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -2316,7 +2299,145 @@
             </div>
         </div>
 
+        <!-- PROFİLİM VE HESAP GÜVENLİĞİ -->
+        <div id="view-profile" class="view-section">
+            <div class="content-header">
+                <h2 class="mb-2">Profilim</h2>
+                <p class="mb-0">Kayıtlı kişisel/akademik bilgilerinizi görüntüleyebilir ve e-posta doğrulaması ile şifrenizi güncelleyebilirsiniz.</p>
+            </div>
 
+            <div class="row g-4">
+                <!-- SOL KART: PROFİL BİLGİLERİ -->
+                <div class="col-lg-6">
+                    <div class="card border-0 shadow-sm h-100" style="border-radius: 14px;">
+                        <div class="card-header bg-white border-bottom py-3 d-flex align-items-center gap-3">
+                            <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+                                 style="width: 52px; height: 52px; background: #e9eff8; color: #1e3c72; font-size: 1.8rem;">
+                                <i class="bi bi-person-badge-fill"></i>
+                            </div>
+                            <div>
+                                <h5 class="mb-0 fw-bold text-dark">
+                                    @(Model.CurrentUserProfile != null ? ((Model.CurrentUserProfile.Ad ?? "") + " " + (Model.CurrentUserProfile.Soyad ?? "")).Trim() : Model.UserName)
+                                </h5>
+                                <div class="small text-muted">
+                                    @(Model.CurrentUserProfile?.Unvan?.UnvanAdi ?? (string.IsNullOrWhiteSpace(Model.UserUnvan) ? "Ünvan Belirtilmemiş" : Model.UserUnvan))
+                                </div>
+                            </div>
+                        </div>
+                        <div class="card-body p-4">
+                            <div class="table-responsive">
+                                <table class="table table-borderless align-middle mb-0 small">
+                                    <tbody>
+                                        <tr class="border-bottom">
+                                            <th class="text-muted ps-0 py-2" style="width: 38%;">E-posta Adresi</th>
+                                            <td class="fw-semibold text-dark py-2">@(Model.CurrentUserProfile?.Email ?? "-")</td>
+                                        </tr>
+                                        <tr class="border-bottom">
+                                            <th class="text-muted ps-0 py-2">Ünvan</th>
+                                            <td class="text-dark py-2">@(Model.CurrentUserProfile?.Unvan?.UnvanAdi ?? (string.IsNullOrWhiteSpace(Model.UserUnvan) ? "-" : Model.UserUnvan))</td>
+                                        </tr>
+                                        <tr class="border-bottom">
+                                            <th class="text-muted ps-0 py-2">Fakülte / Birim</th>
+                                            <td class="text-dark py-2">@(Model.CurrentUserProfile?.Fakultesi?.FakultesiAdi ?? "-")</td>
+                                        </tr>
+                                        <tr class="border-bottom">
+                                            <th class="text-muted ps-0 py-2">Bölüm</th>
+                                            <td class="text-dark py-2">@(Model.CurrentUserProfile?.Bolum?.BolumAdi ?? "-")</td>
+                                        </tr>
+                                        <tr class="border-bottom">
+                                            <th class="text-muted ps-0 py-2">Aktif Rol</th>
+                                            <td class="py-2"><span class="badge bg-primary">@Model.UserRole</span></td>
+                                        </tr>
+                                        <tr class="border-bottom">
+                                            <th class="text-muted ps-0 py-2">Tüm Roller</th>
+                                            <td class="py-2">
+                                                <div class="d-flex flex-wrap gap-1">
+                                                    @foreach (var r in Model.UserRoles)
+                                                    {
+                                                        <span class="badge bg-light text-dark border">@r.RolAdi</span>
+                                                    }
+                                                </div>
+                                            </td>
+                                        </tr>
+                                        <tr class="border-bottom">
+                                            <th class="text-muted ps-0 py-2">Cinsiyet</th>
+                                            <td class="text-dark py-2">@(string.IsNullOrWhiteSpace(Model.CurrentUserProfile?.Cinsiyet) ? "-" : Model.CurrentUserProfile.Cinsiyet)</td>
+                                        </tr>
+                                        <tr class="border-bottom">
+                                            <th class="text-muted ps-0 py-2">Doğum Tarihi</th>
+                                            <td class="text-dark py-2">@(Model.CurrentUserProfile?.DogumTarihi.HasValue == true ? Model.CurrentUserProfile.DogumTarihi.Value.ToString("dd.MM.yyyy") : "-")</td>
+                                        </tr>
+                                        <tr class="border-bottom">
+                                            <th class="text-muted ps-0 py-2">Son Giriş</th>
+                                            <td class="text-dark py-2">@(Model.CurrentUserProfile?.SonGiris.HasValue == true ? Model.CurrentUserProfile.SonGiris.Value.ToString("dd.MM.yyyy HH:mm") : "-")</td>
+                                        </tr>
+                                        <tr>
+                                            <th class="text-muted ps-0 py-2">Kayıt Tarihi</th>
+                                            <td class="text-dark py-2">@(Model.CurrentUserProfile?.CreatedAt.HasValue == true ? Model.CurrentUserProfile.CreatedAt.Value.ToString("dd.MM.yyyy") : "-")</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SAĞ KART: ŞİFRE DEĞİŞTİRME (2 ADIMLI E-POSTA DOĞRULAMALI) -->
+                <div class="col-lg-6">
+                    <div class="card border-0 shadow-sm h-100" style="border-radius: 14px;">
+                        <div class="card-header bg-white border-bottom py-3">
+                            <h5 class="mb-0 fw-bold text-dark">
+                                <i class="bi bi-shield-lock-fill text-primary me-2"></i>Şifre Değiştir
+                            </h5>
+                        </div>
+                        <div class="card-body p-4">
+                            @Html.AntiForgeryToken()
+                            <div id="ownPwdAlert" class="alert d-none small mb-3"></div>
+
+                            <div id="ownPwdStep1">
+                                <p class="small text-muted mb-3">
+                                    Güvenliğiniz için önce mevcut şifrenizi girin; ardından kayıtlı e-posta adresinize
+                                    (<strong>@(Model.CurrentUserProfile?.Email ?? "-")</strong>) 6 haneli doğrulama kodu gönderilecektir.
+                                </p>
+                                <div class="mb-3">
+                                    <label class="form-label fw-semibold small">Mevcut Şifre</label>
+                                    <input type="password" id="ownPwdCurrent" class="form-control" autocomplete="current-password" />
+                                </div>
+                                <div class="d-flex justify-content-end">
+                                    <button type="button" id="ownPwdSendCodeBtn" class="btn btn-primary px-4" onclick="sendOwnPasswordCode()">
+                                        <i class="bi bi-envelope-check me-1"></i> Doğrulama Kodu Gönder
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div id="ownPwdStep2" style="display:none;">
+                                <div class="alert alert-info small py-2 mb-3" id="ownPwdSentEmailInfo"></div>
+                                <div class="mb-3">
+                                    <label class="form-label fw-semibold small">6 Haneli E-posta Doğrulama Kodu</label>
+                                    <input type="text" id="ownPwdOtpCode" class="form-control text-center fw-bold fs-5" maxlength="6" inputmode="numeric" placeholder="______" autocomplete="one-time-code" />
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label fw-semibold small">Yeni Şifre (en az 6 karakter)</label>
+                                    <input type="password" id="ownPwdNew" class="form-control" minlength="6" maxlength="128" autocomplete="new-password" />
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label fw-semibold small">Yeni Şifre (Tekrar)</label>
+                                    <input type="password" id="ownPwdConfirm" class="form-control" minlength="6" maxlength="128" autocomplete="new-password" />
+                                </div>
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <button type="button" class="btn btn-link btn-sm text-decoration-none px-0" onclick="resetOwnPasswordModal()">
+                                        <i class="bi bi-arrow-left me-1"></i> Geri / Kodu Yenile
+                                    </button>
+                                    <button type="button" id="ownPwdSaveBtn" class="btn btn-success px-4" onclick="submitOwnPasswordChange()">
+                                        <i class="bi bi-check2-circle me-1"></i> Şifremi Güncelle
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
 
         @if (Model.IsOversightRole)
         {
@@ -3454,42 +3575,11 @@ function checkStatusAndOpenModal(id, statusId, hasIstisna = false) {
         </div>
     </div>
 
-    <!-- KENDİ ŞİFREMİ DEĞİŞTİR MODALI -->
-    <div class="modal fade" id="changeOwnPasswordModal" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content border-0 shadow-lg">
-                <div class="modal-header modal-header-custom">
-                    <h5 class="modal-title"><i class="bi bi-key-fill me-2"></i>Şifre Değiştir</h5>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-                </div>
-                <form method="post" asp-page-handler="ChangeOwnPassword">
-                    @Html.AntiForgeryToken()
-                    <div class="modal-body p-4">
-                        <div class="mb-3">
-                            <label class="form-label fw-semibold small">Mevcut Şifre</label>
-                            <input type="password" name="mevcutSifre" class="form-control" required autocomplete="current-password" />
-                        </div>
-                        <div class="mb-3">
-                            <label class="form-label fw-semibold small">Yeni Şifre (en az 6 karakter)</label>
-                            <input type="password" name="yeniSifre" class="form-control" minlength="6" maxlength="128" required autocomplete="new-password" />
-                        </div>
-                        <div class="mb-0">
-                            <label class="form-label fw-semibold small">Yeni Şifre (Tekrar)</label>
-                            <input type="password" name="yeniSifreTekrar" class="form-control" minlength="6" maxlength="128" required autocomplete="new-password" />
-                        </div>
-                    </div>
-                    <div class="modal-footer bg-light">
-                        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Vazgeç</button>
-                        <button type="submit" class="btn btn-primary btn-sm px-4">Şifremi Güncelle</button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
+    
 
     @if (Model.IsSuperUser)
     {
-        <!-- YÖNETİCİ KULLANICI ŞİFRESİ DEĞİŞTİRME MODALI -->
+        <!-- YÖNETİCİ KULLANICI ŞİFRESİ DEĞİŞTİRME MODALI (KULLANICIYA E-POSTA KODU GÖNDERİMLİ) -->
         <div class="modal fade" id="adminChangePasswordModal" tabindex="-1" aria-hidden="true">
             <div class="modal-dialog modal-dialog-centered">
                 <div class="modal-content border-0 shadow-lg">
@@ -3497,27 +3587,57 @@ function checkStatusAndOpenModal(id, statusId, hasIstisna = false) {
                         <h5 class="modal-title fw-bold"><i class="bi bi-shield-lock-fill me-2"></i>Kullanıcı Şifresini Güncelle</h5>
                         <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                     </div>
-                    <form method="post" asp-page-handler="AdminChangeUserPassword">
+                    <div class="modal-body p-4">
                         @Html.AntiForgeryToken()
-                        <input type="hidden" name="targetUserId" id="adminPwdTargetUserId" />
-                        <div class="modal-body p-4">
-                            <div class="alert alert-light border small mb-3">
-                                <strong>Kullanıcı:</strong> <span id="adminPwdTargetInfo">-</span>
+                        <input type="hidden" id="adminPwdTargetUserId" />
+                        <div id="adminPwdAlert" class="alert d-none small mb-3"></div>
+                        <div class="alert alert-light border small mb-3">
+                            <strong>Kullanıcı:</strong> <span id="adminPwdTargetInfo">-</span>
+                        </div>
+
+                        <div id="adminPwdStep1">
+                            <p class="small text-muted mb-3">
+                                İşlemi başlatmak için kendi Süper Kullanıcı şifrenizi girin; ardından ilgili kullanıcının kayıtlı e-posta adresine 6 haneli doğrulama kodu gönderilecektir.
+                            </p>
+                            <div class="mb-3">
+                                <label class="form-label fw-semibold small">Süper Kullanıcı Şifreniz (Onay İçin)</label>
+                                <input type="password" id="adminPwdConfirmSecret" class="form-control" autocomplete="current-password" />
+                            </div>
+                            <div class="d-flex justify-content-end gap-2">
+                                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Vazgeç</button>
+                                <button type="button" id="adminPwdSendCodeBtn" class="btn btn-warning btn-sm fw-bold px-4" onclick="sendAdminPasswordCode()">
+                                    <i class="bi bi-envelope-check me-1"></i> Kullanıcıya Kod Gönder
+                                </button>
+                            </div>
+                        </div>
+
+                        <div id="adminPwdStep2" style="display:none;">
+                            <div class="alert alert-info small py-2 mb-3" id="adminPwdSentEmailInfo"></div>
+                            <div class="mb-3">
+                                <label class="form-label fw-semibold small">Kullanıcıya Giden 6 Haneli Doğrulama Kodu</label>
+                                <input type="text" id="adminPwdOtpCode" class="form-control text-center fw-bold fs-5" maxlength="6" inputmode="numeric" placeholder="______" autocomplete="one-time-code" />
                             </div>
                             <div class="mb-3">
                                 <label class="form-label fw-semibold small">Yeni Şifre (en az 6 karakter)</label>
-                                <input type="password" name="yeniSifre" id="adminPwdNew" class="form-control" minlength="6" maxlength="128" required autocomplete="new-password" />
+                                <input type="password" id="adminPwdNew" class="form-control" minlength="6" maxlength="128" autocomplete="new-password" />
                             </div>
-                            <div class="mb-0">
+                            <div class="mb-3">
                                 <label class="form-label fw-semibold small">Yeni Şifre (Tekrar)</label>
-                                <input type="password" name="yeniSifreTekrar" id="adminPwdConfirm" class="form-control" minlength="6" maxlength="128" required autocomplete="new-password" />
+                                <input type="password" id="adminPwdConfirm" class="form-control" minlength="6" maxlength="128" autocomplete="new-password" />
+                            </div>
+                            <div class="d-flex justify-content-between align-items-center">
+                                <button type="button" class="btn btn-link btn-sm text-decoration-none px-0" onclick="resetAdminPasswordModalStep()">
+                                    <i class="bi bi-arrow-left me-1"></i> Geri / Kodu Yenile
+                                </button>
+                                <div class="d-flex gap-2">
+                                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Vazgeç</button>
+                                    <button type="button" id="adminPwdSaveBtn" class="btn btn-warning btn-sm fw-bold px-4" onclick="submitAdminPasswordChange()">
+                                        <i class="bi bi-check2-circle me-1"></i> Şifreyi Güncelle
+                                    </button>
+                                </div>
                             </div>
                         </div>
-                        <div class="modal-footer bg-light">
-                            <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Vazgeç</button>
-                            <button type="submit" class="btn btn-warning btn-sm fw-bold px-4">Şifreyi Güncelle</button>
-                        </div>
-                    </form>
+                    </div>
                 </div>
             </div>
         </div>

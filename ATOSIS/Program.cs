@@ -19,7 +19,7 @@ builder.Logging.SetMinimumLevel(LogLevel.Information);
 
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ILogService, LogService>();
-
+builder.Services.AddScoped<IEmailService, EmailService>();
 builder.Services.AddRazorPages(options =>
 {
     options.Conventions.AddPageRoute("/Portal", "");
