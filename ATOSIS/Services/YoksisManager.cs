@@ -266,7 +266,7 @@ namespace ATOSIS.Services
                 if (!seen.Add($"Proje|{Norm(ad)}|{yil}"))
                     continue;
 
-                decimal puan = 0m;
+                decimal puan = HesaplaEskiYoksisPuani("Proje", $"{ad} {detay}", unvanId);
                 hedef.Add(new YoksisFaaliyetDto
                 {
                     Tur = "Proje",
@@ -326,7 +326,7 @@ namespace ATOSIS.Services
                 if (!seen.Add($"Araştırma|{Norm(ad)}|{tarihStr}"))
                     continue;
 
-                decimal puan = 0m;
+                decimal puan = HesaplaEskiYoksisPuani("Araştırma", $"{ad} {detay}", unvanId);
                 hedef.Add(new YoksisFaaliyetDto
                 {
                     Tur = "Araştırma",
@@ -425,7 +425,7 @@ namespace ATOSIS.Services
                     continue;
 
                 string birlesik = $"{ad} {detay} {editorAdi} {bolumAdi}";
-                decimal puan = 0m;
+                decimal puan = HesaplaEskiYoksisPuani(kategoriTur, birlesik, unvanId);
                 string anaKategori = kategoriTur == "Bildiri" ? "BILDIRI" : "YAYIN";
                 string maddeKodu = kategoriTur switch
                 {
@@ -455,9 +455,6 @@ namespace ATOSIS.Services
                 });
             }
         }
-
-        // 4. TASARIM & 5. SERGİ
-
 
         // 4. TASARIM & 5. SERGİ
         private async Task CekSanatsalFaaliyetlerAsync(
@@ -495,7 +492,7 @@ namespace ATOSIS.Services
                 if (!seen.Add($"{kategoriTur}|{Norm(ad)}|{yil}"))
                     continue;
 
-                decimal puan = 0m;
+                decimal puan = HesaplaEskiYoksisPuani(kategoriTur, $"{ad} {detay}", unvanId);
                 bool tasarimMi = kategoriTur == "Tasarım";
                 hedef.Add(new YoksisFaaliyetDto
                 {
@@ -539,7 +536,7 @@ namespace ATOSIS.Services
                 if (!seen.Add($"Patent|{Norm(ad)}|{patentNo}"))
                     continue;
 
-                decimal puan = 0m;
+                decimal puan = HesaplaEskiYoksisPuani("Patent", $"{ad} {detay}", unvanId);
                 hedef.Add(new YoksisFaaliyetDto
                 {
                     Tur = "Patent",
@@ -582,7 +579,7 @@ namespace ATOSIS.Services
                         if (!seen.Add($"Atıf|{yil}"))
                             continue;
 
-                        decimal puan = 0m;
+                        decimal puan = HesaplaEskiYoksisPuani("Atıf", detay, unvanId);
                         hedef.Add(new YoksisFaaliyetDto
                         {
                             Tur = "Atıf",
@@ -609,7 +606,7 @@ namespace ATOSIS.Services
                     if (toplamAtif > 0 && seen.Add("Atıf|Toplam"))
                     {
                         string detay = $"WoS Atıf: {wAtif} | Scopus Atıf: {scAtif}";
-                        decimal puan = 0m;
+                        decimal puan = HesaplaEskiYoksisPuani("Atıf", detay, unvanId);
                         hedef.Add(new YoksisFaaliyetDto
                         {
                             Tur = "Atıf",
@@ -657,7 +654,7 @@ namespace ATOSIS.Services
                 if (!seen.Add($"Ödül|{Norm(ad)}|{yil}"))
                     continue;
 
-                decimal puan = 0m;
+                decimal puan = HesaplaEskiYoksisPuani("Ödül", $"{ad} {detay}", unvanId);
                 hedef.Add(new YoksisFaaliyetDto
                 {
                     Tur = "Ödül",
@@ -825,6 +822,74 @@ namespace ATOSIS.Services
             if (uluslararasi) return "YAYIN_4";
 
             return "YAYIN_4";
+        }
+
+        private static decimal GetEskiUnvanKatsayi(int unvanId) => unvanId switch
+        {
+            1 => 1.50m, // Profesör Dr.
+            2 => 1.30m, // Doçent Dr.
+            3 => 1.20m, // Doktor Öğretim Üyesi
+            4 => 1.10m, // Araştırma Görevlisi Dr.
+            5 => 1.00m, // Araştırma Görevlisi
+            6 => 1.10m, // Öğretim Görevlisi Dr.
+            7 => 1.00m, // Öğretim Görevlisi
+            8 => 0.00m, // Sekreterya
+            _ => 1.00m
+        };
+
+        private static decimal HesaplaEskiYoksisPuani(string tur, string birlesikMetin, int unvanId)
+        {
+            const decimal temelPuan = 30m;
+            decimal unvanKatsayi = GetEskiUnvanKatsayi(unvanId);
+            if (unvanKatsayi <= 0m) return 0m;
+
+            if (!string.Equals(tur, "Makale", StringComparison.OrdinalIgnoreCase))
+            {
+                return Math.Round(temelPuan * unvanKatsayi, 2, MidpointRounding.AwayFromZero);
+            }
+
+            string d = Norm(birlesikMetin);
+
+            decimal dergiKatsayi;
+            bool qVar = Regex.IsMatch(d, @"\bQ[1-4]\b", RegexOptions.IgnoreCase);
+            bool sciSsciAhci = qVar
+                || d.Contains("SSCI")
+                || d.Contains("AHCI")
+                || d.Contains("SCI-EXPANDED")
+                || d.Contains("SCI-E")
+                || d.Contains("SCIE")
+                || Regex.IsMatch(d, @"\bSCI\b", RegexOptions.IgnoreCase);
+
+            if (sciSsciAhci)
+            {
+                var qMatch = Regex.Match(d, @"\bQ([1-4])\b", RegexOptions.IgnoreCase);
+                string q = qMatch.Success ? qMatch.Groups[1].Value : "4";
+                dergiKatsayi = q switch
+                {
+                    "1" => 1.0m,
+                    "2" => 0.8m,
+                    "3" => 0.6m,
+                    _ => 0.4m
+                };
+            }
+            else if (d.Contains("ULAKBIM") || d.Contains("TR DIZIN"))
+            {
+                dergiKatsayi = 0.7m;
+            }
+            else if ((d.Contains("ALAN") && d.Contains("INDEKS")) || d.Contains("ALAN INDEKSI"))
+            {
+                dergiKatsayi = 0.5m;
+            }
+            else
+            {
+                dergiKatsayi = 0.3m;
+            }
+
+            decimal nitelikKatsayi = (!d.Contains("ULUSLARARASI") && !d.Contains("INTERNATIONAL") && d.Contains("ULUSAL"))
+                ? 0.50m
+                : 1.00m;
+
+            return Math.Round(temelPuan * unvanKatsayi * dergiKatsayi * nitelikKatsayi, 2, MidpointRounding.AwayFromZero);
         }
     }
 }

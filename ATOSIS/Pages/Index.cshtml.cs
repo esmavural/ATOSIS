@@ -1396,7 +1396,8 @@ namespace ATOSIS.Pages
                 return new JsonResult(new { ok = false, message = "Yeni şifreniz mevcut şifrenizle aynı olamaz." });
 
             user.SifreHash = BCrypt.Net.BCrypt.HashPassword(yeniSifre);
-            await _context.SaveChangesAsync();
+            user.UpdatedAt = DateTime.Now;
+            await _context.SaveChangesAsync(); await _context.SaveChangesAsync();
 
             HttpContext.Session.Remove("PwdOtpCode");
             HttpContext.Session.Remove("PwdOtpExpiresUtc");
@@ -1532,6 +1533,8 @@ namespace ATOSIS.Pages
                 return new JsonResult(new { ok = false, message = "Hedef kullanıcı bulunamadı." });
 
             targetUser.SifreHash = BCrypt.Net.BCrypt.HashPassword(yeniSifre);
+            targetUser.UpdatedAt = DateTime.Now;
+            await _context.SaveChangesAsync();
             await _context.SaveChangesAsync();
 
             HttpContext.Session.Remove("AdminPwdOtpCode");
@@ -4482,6 +4485,8 @@ namespace ATOSIS.Pages
                 HttpContext.Session.SetInt32("UserId", user.Id);
                 HttpContext.Session.SetString("UserName", $"{user.Ad} {user.Soyad}");
                 HttpContext.Session.SetString("UserUnvan", user.Unvan?.UnvanAdi ?? "");
+                HttpContext.Session.SetInt32("FakultesiId", user.FakultesiId ?? 0);
+                HttpContext.Session.SetInt32("BolumId", user.BolumId ?? 0);
 
                 // Hedef kullanıcının rollerinden birini seç
                 var role = await _context.Kullanici_Roller

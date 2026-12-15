@@ -2791,7 +2791,8 @@
                                             {
                                                 <tr>
                                                     <td class="text-center">
-                                                                                                            </td><input type="checkbox" class="form-check-input bulk-completed-cb" value="@s.BasvuruId" data-no="@s.BasvuruNo" data-has-istisna="@(s.HasDegerlendirmeIstisnasi ? "1" : "0")" checked onchange="syncBulkModalSelectAll()" />
+                                                        <input type="checkbox" class="form-check-input bulk-completed-cb" value="@s.BasvuruId" data-no="@s.BasvuruNo" data-has-istisna="@(s.HasDegerlendirmeIstisnasi ? "1" : "0")" checked onchange="syncBulkModalSelectAll()" />
+                                                    </td>
                                                     <td><strong>@s.BasvuruNo</strong></td>
                                                     <td>@s.BasvuruSahibi</td>
                                                     <td class="small">@s.BaskanKarari</td>
@@ -3415,13 +3416,18 @@ function faaliyetKartiEkle(data) {
             </div>
 
             <div class="d-flex align-items-center gap-2 flex-wrap">
+                <div class="input-group input-group-sm" style="width: 165px;">
+                    <span class="input-group-text">Temel Puan</span>
+                    <input type="number" step="0.01" min="0" class="form-control" value="${kayit.tekKisiPuan}"
+                           oninput="guncelleKartTemelPuan('${uid}', this.value)">
+                </div>
                 <div class="input-group input-group-sm" style="width: 170px;">
                     <span class="input-group-text">Sayı</span>
                     <input type="number" min="1" class="form-control" value="${kayit.kisiSayisi}"
-                           onchange="guncelleKartSayiSira('${uid}', this.value, null)">
+                           oninput="guncelleKartSayiSira('${uid}', this.value, null)">
                     <span class="input-group-text">Sıra</span>
                     <input type="number" min="1" class="form-control" value="${kayit.yazarSirasi}"
-                           onchange="guncelleKartSayiSira('${uid}', null, this.value)">
+                           oninput="guncelleKartSayiSira('${uid}', null, this.value)">
                 </div>
                 <button type="button" class="btn btn-sm btn-outline-danger" onclick="silMaddeKarti('${uid}')" title="Kaldır">
                     <i class="bi bi-trash"></i>
@@ -3435,6 +3441,28 @@ function faaliyetKartiEkle(data) {
         </div>
     `;
     container.appendChild(card);
+}
+
+function guncelleKartTemelPuan(uid, yeniTemelPuan) {
+    const f = eklenenFaaliyetler.find(x => x.uid === uid);
+    if (!f) return;
+    f.tekKisiPuan = Math.max(0, parseFloat(String(yeniTemelPuan).replace(',', '.')) || 0);
+
+    hesaplaVeGuncelleToplamPuan();
+    const puanEl = document.getElementById('puanText_' + uid);
+    if (puanEl) puanEl.innerText = `Puan: ${f.puan.toFixed(2)}`;
+}
+
+function guncelleKartSayiSira(uid, yeniSayi, yeniSira) {
+    const f = eklenenFaaliyetler.find(x => x.uid === uid);
+    if (!f) return;
+    if (yeniSayi !== null) f.kisiSayisi = Math.max(1, parseInt(yeniSayi) || 1);
+    if (yeniSira !== null) f.yazarSirasi = Math.max(1, parseInt(yeniSira) || 1);
+    if (f.yazarSirasi > f.kisiSayisi) f.yazarSirasi = f.kisiSayisi;
+
+    hesaplaVeGuncelleToplamPuan();
+    const puanEl = document.getElementById('puanText_' + uid);
+    if (puanEl) puanEl.innerText = `Puan: ${f.puan.toFixed(2)}`;
 }
 
 function guncelleKartSayiSira(uid, yeniSayi, yeniSira) {
