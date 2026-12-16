@@ -4539,6 +4539,37 @@ namespace ATOSIS.Pages
             return true;
         }
 
+        private async Task<int> GetAktifDonemFaaliyetYiliAsync()
+        {
+            var aktifDonem = await _context.AkademikDonemler.AsNoTracking()
+                .OrderByDescending(d => d.Id)
+                .FirstOrDefaultAsync(d => d.AktifMi)
+                ?? await _context.AkademikDonemler.AsNoTracking()
+                .OrderByDescending(d => d.Id)
+                .FirstOrDefaultAsync();
+
+            if (!string.IsNullOrWhiteSpace(aktifDonem?.DonemAdi))
+            {
+                var yilMatch = Regex.Match(aktifDonem.DonemAdi, @"(?<!\d)(?:19|20)\d{2}(?!\d)");
+                if (yilMatch.Success && int.TryParse(yilMatch.Value, out int donemYili))
+                    return donemYili;
+            }
+
+            return DateTime.Now.Year;
+        }
+
+        private static bool FaaliyetYiliEslesiyorMu(string? tarih, int hedefYil)
+        {
+            if (string.IsNullOrWhiteSpace(tarih)) return false;
+            var matches = Regex.Matches(tarih, @"(?<!\d)(?:19|20)\d{2}(?!\d)");
+            foreach (Match m in matches)
+            {
+                if (int.TryParse(m.Value, out int yil) && yil == hedefYil)
+                    return true;
+            }
+            return false;
+        }
+
         public async Task<IActionResult> OnPostFetchYoksisDataAsync(
                     [FromForm] string? yoksisForceRefresh,
                     [FromForm] string? maddeKodu)
@@ -4563,6 +4594,8 @@ namespace ATOSIS.Pages
                 if (aramaKey.Length < 3)
                     return new JsonResult(new { success = false, message = "Kullanıcı Ad Soyad bilgisi en az 3 karakter olmalıdır." });
 
+                var hedefYil = await GetAktifDonemFaaliyetYiliAsync();
+
                 var forceRefresh = string.Equals(yoksisForceRefresh, "true", StringComparison.OrdinalIgnoreCase)
                     || yoksisForceRefresh == "1";
 
@@ -4575,9 +4608,10 @@ namespace ATOSIS.Pages
                         var list = JsonSerializer.Deserialize<List<YoksisFaaliyetDto>>(cached.FaaliyetlerJson, _jsonOptions)
                                    ?? new List<YoksisFaaliyetDto>();
 
-                        var filtreliOnbellek = string.IsNullOrWhiteSpace(maddeKodu)
-                            ? list
-                            : list.Where(x => string.Equals(x.MaddeKodu, maddeKodu, StringComparison.OrdinalIgnoreCase)).ToList();
+                        var filtreliOnbellek = list
+                            .Where(x => FaaliyetYiliEslesiyorMu(x.Tarih, hedefYil))
+                            .Where(x => string.IsNullOrWhiteSpace(maddeKodu) || string.Equals(x.MaddeKodu, maddeKodu, StringComparison.OrdinalIgnoreCase))
+                            .ToList();
 
                         return new JsonResult(new
                         {
@@ -4628,9 +4662,10 @@ namespace ATOSIS.Pages
                 }
                 await _context.SaveChangesAsync();
 
-                var filtreliSonuc = string.IsNullOrWhiteSpace(maddeKodu)
-                    ? sonuc.Faaliyetler
-                    : sonuc.Faaliyetler.Where(x => string.Equals(x.MaddeKodu, maddeKodu, StringComparison.OrdinalIgnoreCase)).ToList();
+                var filtreliSonuc = sonuc.Faaliyetler
+                    .Where(x => FaaliyetYiliEslesiyorMu(x.Tarih, hedefYil))
+                    .Where(x => string.IsNullOrWhiteSpace(maddeKodu) || string.Equals(x.MaddeKodu, maddeKodu, StringComparison.OrdinalIgnoreCase))
+                    .ToList();
 
                 return new JsonResult(new
                 {
