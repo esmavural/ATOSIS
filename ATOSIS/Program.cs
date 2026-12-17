@@ -139,8 +139,8 @@ app.Use(async (context, next) =>
     context.Response.Headers["Content-Security-Policy"] =
         "default-src 'self'; " +
         "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; " +
-        "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; " +
-        "font-src 'self' https://cdn.jsdelivr.net https://fonts.gstatic.com data:; " +
+       "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com https://cdnjs.cloudflare.com; " +
+        "font-src 'self' https://cdn.jsdelivr.net https://fonts.gstatic.com https://cdnjs.cloudflare.com data:; " +
         "img-src 'self' data: blob:; " +
         "connect-src 'self' https://cdn.jsdelivr.net; " +
         "frame-ancestors 'none'; base-uri 'self'; form-action 'self';";

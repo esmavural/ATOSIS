@@ -2771,8 +2771,8 @@ async function submitAdminPasswordChange() {
         showPwdModalAlert('adminPwdAlert', 'danger', 'Lütfen kullanıcıya gönderilen 6 haneli doğrulama kodunu girin.');
         return;
     }
-    if (yeniSifre.length < 6) {
-        showPwdModalAlert('adminPwdAlert', 'danger', 'Yeni şifre en az 6 karakter olmalıdır.');
+    if (yeniSifre.length < 8) {
+        showPwdModalAlert('adminPwdAlert', 'danger', 'Yeni şifre en az 8 karakter olmalıdır.');
         return;
     }
     if (yeniSifre !== yeniSifreTekrar) {
