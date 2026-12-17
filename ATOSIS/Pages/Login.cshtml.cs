@@ -13,9 +13,14 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Tasks;
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace ATOSIS.Pages
 {
+    [EnableRateLimiting("AuthStrict")]
     public class LoginModel : PageModel
     {
         private const string SessionFailedCountKey = "LoginFailedCount";
@@ -180,6 +185,19 @@ namespace ATOSIS.Pages
 
             await _logService.LogYazAsync(user.Id, "GIRIS_BASARILI", logMesaj);
 
+            var claims = new List<Claim>
+            {
+                new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
+                new Claim(ClaimTypes.Name, $"{user.Ad} {user.Soyad}".Trim()),
+                new Claim(ClaimTypes.Email, fullEmail),
+                new Claim(ClaimTypes.Role, selectedRolId > 0 ? selectedRolId.ToString() : "0")
+            };
+            var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
+            await HttpContext.SignInAsync(
+                CookieAuthenticationDefaults.AuthenticationScheme,
+                new ClaimsPrincipal(identity),
+                new AuthenticationProperties { IsPersistent = false, ExpiresUtc = DateTimeOffset.UtcNow.AddHours(4) });
+
             await HttpContext.Session.CommitAsync();
 
             TempData["FreshLoginDashboard"] = true;
@@ -269,12 +287,6 @@ namespace ATOSIS.Pages
                     if (user.SifreHash.StartsWith("$2"))
                     {
                         sifreDogru = BCrypt.Net.BCrypt.Verify(Password, user.SifreHash);
-                    }
-                    else if (user.SifreHash == Password)
-                    {
-                        sifreDogru = true;
-                        user.SifreHash = BCrypt.Net.BCrypt.HashPassword(Password);
-                        await _context.SaveChangesAsync();
                     }
                 }
 

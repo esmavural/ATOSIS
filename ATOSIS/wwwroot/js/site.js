@@ -771,14 +771,18 @@ function initializeNotifications(config) {
             listEl.innerHTML = '<div class="notification-empty">Bildirim bulunmuyor.</div>';
             return;
         }
-        listEl.innerHTML = items.map(n => `
-            <div class="notification-item ${n.okunduMu ? '' : 'unread'}" 
-                 onclick="handleNotificationItemClick(${n.id}, '${n.hedefView || 'dashboard'}', ${n.basvuruId || 'null'})">
-                <div class="notification-item-title">${n.baslik || 'Bildirim'}</div>
-                <div class="notification-item-message">${n.mesaj || ''}</div>
-                <div class="notification-item-time">${formatDate(n.tarih)}</div>
-            </div>
-        `).join('');
+        listEl.innerHTML = items.map(n => {
+        const safeView = escapeHtml(n.hedefView || 'dashboard');
+        const safeId = Number(n.id) || 0;
+        const safeBasvuruId = n.basvuruId ? Number(n.basvuruId) : 'null';
+        return `
+            <div class="notification-item ${n.okunduMu ? '' : 'unread'}"
+                 onclick="handleNotificationItemClick(${safeId}, '${safeView}', ${safeBasvuruId})">
+                <div class="notification-item-title">${escapeHtml(n.baslik || 'Bildirim')}</div>
+                <div class="notification-item-message">${escapeHtml(n.mesaj || '')}</div>
+                <div class="notification-item-time">${escapeHtml(formatDate(n.tarih))}</div>
+            </div>`;
+    }).join('');
     };
 
     // Çanı tıklayınca aç/kapat
@@ -848,9 +852,13 @@ function initializeNotifications(config) {
 }
 
 function escapeHtml(text) {
-    const div = document.createElement('div');
-    div.textContent = text;
-    return div.innerHTML;
+    if (text === null || text === undefined) return '';
+    return String(text)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
 }
 
 function initializeRoleSelector(switchRoleUrl, antiForgeryToken) {
@@ -1222,8 +1230,8 @@ function openUserModal(id) {
                         <i class="bi bi-info-circle-fill fs-4 text-primary me-3"></i>
                         <div style="font-size: 13px; color: #004085; line-height: 1.4;">
                             <strong>Puan Revize Bilgisi:</strong> <br>
-                            Beyan ettiğiniz <strong>${data.beyanPuan}</strong> puanı, ATDDİK komisyonu tarafından incelenmiş ve 
-                            nihai olarak <strong>${data.onaylananPuan}</strong> şeklinde güncellenmiştir.
+                            Beyan ettiğiniz <strong>${escapeHtml(data.beyanPuan)}</strong> puanı, ATDDİK komisyonu tarafından incelenmiş ve 
+                            nihai olarak <strong>${escapeHtml(data.onaylananPuan)}</strong> şeklinde güncellenmiştir.
                         </div>
                     </div>`;
                 }
@@ -1291,7 +1299,7 @@ function openUserModal(id) {
                         if (feedbackTitle) feedbackTitle.textContent = 'Revize Notu';
                         if (noteText) {
                             noteText.innerHTML = data.aciklama
-                                ? `<div class="fw-bold"><i class="bi bi-person-check-fill me-2"></i>${data.aciklama}</div>`
+                                ? `<div class="fw-bold"><i class="bi bi-person-check-fill me-2"></i>${escapeHtml(data.aciklama)}</div>`
                                 : "Komisyon açıklaması bulunamadı.";
                         }
                     }
@@ -1388,10 +1396,10 @@ function renderUserFilesWithNotes(files, containerId, canDelete = false, isItemB
             <div class="d-flex justify-content-between align-items-center w-100" style="gap: 10px;">
                 <div class="d-flex align-items-center overflow-hidden flex-grow-1">
                     <i class="bi ${hasNote ? 'bi-exclamation-circle-fill text-warning' : 'bi-file-earmark-check text-primary'} fs-4 me-2 flex-shrink-0"></i>
-                    <span class="fw-medium text-dark text-truncate small" title="${f.dosyaAdi}">${f.dosyaAdi}</span>
+                   <span class="fw-medium text-dark text-truncate small" title="${escapeHtml(f.dosyaAdi)}">${escapeHtml(f.dosyaAdi)}</span>
                 </div>
                 <div class="d-flex gap-2 align-items-center flex-shrink-0">
-                    <a href="${f.dosyaYolu}" target="_blank" class="btn btn-sm btn-outline-primary py-1"><i class="bi bi-eye"></i></a>
+                    <a href="${escapeHtml(f.dosyaYolu)}" target="_blank" class="btn btn-sm btn-outline-primary py-1"><i class="bi bi-eye"></i></a>
                     ${actionBtnHtml}
                 </div>
             </div>
@@ -1403,7 +1411,7 @@ function renderUserFilesWithNotes(files, containerId, canDelete = false, isItemB
             <i class="bi bi-chat-left-text-fill me-1 text-warning"></i> Revize Notu / İşlemi Yapan:
         </div>
         <div class="text-dark" style="line-height:1.5; font-size: 13px;">
-            ${f.revizeNotu} <!-- Burada artık "(Ayşe Yılmaz) Not içeriği..." şeklinde görünecek -->
+            ${escapeHtml(f.revizeNotu)}
         </div>
     </div>` : ''}
         `;
@@ -1667,7 +1675,7 @@ function renderFiles(files, containerId, canDelete = false) {
                     </div>
                     <textarea class="form-control form-control-sm mb-2" id="fileNote_${f.id}" rows="3"
                               style="resize: none; width: 100%; border-color: #fde68a;"
-                              placeholder="Kullanıcıya iletilecek eksiklik notunu yazın...">${f.revizeNotu || ''}</textarea>
+                              placeholder="Kullanıcıya iletilecek eksiklik notunu yazın...">${escapeHtml(f.revizeNotu || '')}</textarea>
                     <div class="d-flex justify-content-end">
                         <button type="button" class="btn btn-soft-primary btn-sm px-4" onclick="saveFileNote(${f.id})">
                             <i class="bi bi-save me-2"></i> Notu Kaydet
@@ -1680,12 +1688,13 @@ function renderFiles(files, containerId, canDelete = false) {
             <div style="display: flex; justify-content: space-between; align-items: center; width: 100%; gap: 8px;">
                 <div style="display: flex; align-items: center; overflow: hidden; flex: 1; min-width: 0;">
                     <i class="bi bi-file-earmark-pdf fs-4 text-primary me-3 flex-shrink-0"></i>
-                    <span class="text-truncate fw-medium text-dark" title="${cleanName}" style="font-size: 14px;">
-                        ${isNew ? '<span class="badge bg-success me-1" style="font-size:10px;">GÜNCELLENDİ</span>' : ''} ${cleanName}
+                    <span class="text-truncate fw-medium text-dark" title="${escapeHtml(cleanName)}" style="font-size: 14px;">
+                        ${isNew ? '<span class="badge bg-success me-1" style="font-size:10px;">GÜNCELLENDİ</span>' : ''} ${escapeHtml(cleanName)}
                     </span>
                 </div>
                 <div style="display: flex; gap: 8px; flex-shrink: 0; margin-left: auto;">
-                    <a href="${f.dosyaYolu}" target="_blank" class="btn btn-soft-primary btn-sm px-3 d-flex align-items-center">
+                    <a href="${escapeHtml(f.dosyaYolu)}" target="_blank" class="btn btn-soft-primary btn-sm px-3 d-flex align-items-center">
+
                         <i class="bi bi-eye me-2"></i> Görüntüle
                     </a>
                     ${reviseButton}
@@ -2289,7 +2298,7 @@ function renderKomisyonFaaliyetVeDosyalar(data) {
                         İşlemler
                     </button>
                     <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0 rounded-3">
-                        ${f.dosyaYolu ? `<li><a class="dropdown-item" href="${f.dosyaYolu}" target="_blank"><i class="bi bi-eye me-2" style="color:#1d4ed8;"></i> Kanıt Dosyasını Gör</a></li>` : ''}
+                        ${f.dosyaYolu ? `<li><a class="dropdown-item" href="${escapeHtml(f.dosyaYolu)}" target="_blank"><i class="bi bi-eye me-2" style="color:#1d4ed8;"></i> Kanıt Dosyasını Gör</a></li>` : ''}
                         <li><a class="dropdown-item" style="color:#047857;" href="javascript:void(0)" onclick="evaluateFaaliyet(${f.id}, 'Onayla', false)"><i class="bi bi-check-circle me-2"></i> Onayla</a></li>
                         <li><a class="dropdown-item" style="color:#1a365d;" href="javascript:void(0)" onclick="evaluateFaaliyet(${f.id}, 'Onayla', true, ${Number(f.onayPuan ?? f.beyanPuan)})"><i class="bi bi-pencil-square me-2"></i> Puan Düzenle &amp; Onayla</a></li>
                         <li><a class="dropdown-item" style="color:#b45309;" href="javascript:void(0)" onclick="evaluateFaaliyet(${f.id}, 'Revize', false)"><i class="bi bi-arrow-repeat me-2"></i> Revize İste (Not Yaz)</a></li>
@@ -2308,7 +2317,7 @@ function renderKomisyonFaaliyetVeDosyalar(data) {
                     </div>
                     <div class="fw-semibold" style="font-size: 13.5px;">${escSiteHtml(f.faaliyetAdi)}</div>
                     ${f.detay ? `<div class="small text-muted mt-1">${escSiteHtml(f.detay)}</div>` : ''}
-                    ${f.dosyaAdi ? `<div class="small mt-1"><i class="bi bi-paperclip text-primary"></i> <a href="${f.dosyaYolu}" target="_blank">${escSiteHtml(f.dosyaAdi)}</a></div>` : ''}
+                    ${f.dosyaAdi ? `<div class="small mt-1"><i class="bi bi-paperclip text-primary"></i> <a href="${escapeHtml(f.dosyaYolu)}" target="_blank">${escSiteHtml(f.dosyaAdi)}</a></div>` : ''}
                     ${renderRevizeSohbetHtml(f)}
                 </div>
                 <div class="d-flex flex-column align-items-end gap-1 flex-shrink-0">
@@ -2474,7 +2483,7 @@ function renderUserFaaliyetVeDosyalar(data, isItemBasedRevision) {
                         <span class="text-muted fw-normal">| Sayı/Sıra: / ${f.kisiSayisi} / ${f.yazarSirasi} | Yıl: ${f.yil || '-'}</span>
                     </div>
                     <div class="fw-semibold mt-1" style="font-size:13.5px;">${escSiteHtml(f.faaliyetAdi)}</div>
-                    ${f.dosyaYolu ? `<div class="small mt-1"><a href="${f.dosyaYolu}" target="_blank"><i class="bi bi-file-earmark-pdf text-danger me-1"></i>${escSiteHtml(f.dosyaAdi)}</a></div>` : ''}
+                    ${f.dosyaYolu ? `<div class="small mt-1"><a href="${escapeHtml(f.dosyaYolu)}" target="_blank"><i class="bi bi-file-earmark-pdf text-danger me-1"></i>${escSiteHtml(f.dosyaAdi)}</a></div>` : ''}
                     ${sohbetVeButonHtml}
                 </div>
                 <div>${getFaaliyetBadge(f.durum)}</div>

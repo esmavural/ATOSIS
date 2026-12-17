@@ -8,21 +8,28 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Configuration;
+
+
 
 namespace ATOSIS.Pages
 {
+    [EnableRateLimiting("AuthStrict")]
     public class ForgotPasswordModel : PageModel
     {
         private readonly AppDbContext _context;
         private readonly IEmailService _emailService;
         private readonly ITimeLimitedDataProtector _protector;
         private readonly ILogService _logService;
+        private readonly IConfiguration _configuration;
 
         public ForgotPasswordModel(
             AppDbContext context,
             IEmailService emailService,
             IDataProtectionProvider dataProtectionProvider,
-            ILogService logService)
+            ILogService logService,
+            IConfiguration configuration)
         {
             _context = context;
             _emailService = emailService;
@@ -30,6 +37,7 @@ namespace ATOSIS.Pages
                 .CreateProtector("ATOSIS.PasswordReset.v1")
                 .ToTimeLimitedDataProtector();
             _logService = logService;
+            _configuration = configuration;
         }
 
         [BindProperty]
@@ -66,7 +74,11 @@ namespace ATOSIS.Pages
             {
                 var payload = $"{user.Id}|{ComputePasswordFingerprint(user.SifreHash)}";
                 var token = _protector.Protect(payload, TimeSpan.FromMinutes(15));
-                var resetUrl = $"{Request.Scheme}://{Request.Host}/ResetPassword?token={Uri.EscapeDataString(token)}";
+                var configuredBase = (_configuration["AppBaseUrl"] ?? "").TrimEnd('/');
+                var baseUrl = !string.IsNullOrWhiteSpace(configuredBase)
+                    ? configuredBase
+                    : $"{Request.Scheme}://{Request.Host}";
+                var resetUrl = $"{baseUrl}/ResetPassword?token={Uri.EscapeDataString(token)}";
                 var adSoyad = $"{user.Ad} {user.Soyad}".Trim();
 
                 var result = await _emailService.SendPasswordResetLinkAsync(user.Email, adSoyad, resetUrl, HttpContext.RequestAborted);

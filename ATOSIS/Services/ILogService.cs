@@ -52,7 +52,7 @@ namespace ATOSIS.Services
                 var userName = ctx?.Session.GetString("UserName") ?? "Anonim";
                 var rolAdi = ctx?.Session.GetString("SelectedRolAdi") ?? "Rol Yok";
                 var method = ctx?.Request?.Method ?? "-";
-                var url = ctx != null ? (ctx.Request.Path + ctx.Request.QueryString.Value) : "-";
+                var url = ctx != null ? ctx.Request.Path.ToString() : "-";
                 var ip = ctx?.Connection.RemoteIpAddress?.ToString();
 
                 var innerMsg = ex.InnerException != null ? $" | İç Hata: {ex.InnerException.Message}" : "";

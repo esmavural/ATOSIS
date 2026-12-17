@@ -10,6 +10,9 @@ using System.Linq;
 using System.Threading.Tasks;
 using System.Collections.Generic;
 using Microsoft.AspNetCore.Http;
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
 
 namespace ATOSIS.Pages
 {
@@ -120,10 +123,10 @@ namespace ATOSIS.Pages
                 .Include(u => u.Bolum)
                 .FirstOrDefaultAsync(u => u.Id == userId);
 
-            if (user == null)
+            if (user == null || !user.Aktif)
             {
-                TempData["Error"] = "Kullanıcı bilgisi bulunamadı.";
-                _logger.LogError("Kullanıcı bulunamadı - UserId: {UserId}", userId);
+                TempData["Error"] = "Kullanıcı bilgisi bulunamadı veya hesap pasif durumda.";
+                _logger.LogError("Kullanıcı bulunamadı veya pasif - UserId: {UserId}", userId);
                 return RedirectToPage();
             }
 
@@ -145,7 +148,21 @@ namespace ATOSIS.Pages
 
             _logger.LogInformation("Session'a yazıldı");
 
+            var claims = new List<Claim>
+            {
+                new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
+                new Claim(ClaimTypes.Name, $"{user.Ad} {user.Soyad}".Trim()),
+                new Claim(ClaimTypes.Email, user.Email ?? userEmail ?? ""),
+                new Claim(ClaimTypes.Role, SelectedRolId.ToString())
+            };
+            var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
+            await HttpContext.SignInAsync(
+                CookieAuthenticationDefaults.AuthenticationScheme,
+                new ClaimsPrincipal(identity),
+                new AuthenticationProperties { IsPersistent = false, ExpiresUtc = DateTimeOffset.UtcNow.AddHours(4) });
+
             await HttpContext.Session.CommitAsync();
+
             _logger.LogInformation("Session commit edildi");
 
             // --- GİRİŞ LOGU BURAYA EKLENDİ ---

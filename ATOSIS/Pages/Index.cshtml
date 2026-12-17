@@ -3077,7 +3077,7 @@
     Swal.fire({
         icon: 'success',
         title: 'Başarılı!',
-        html: `@Html.Raw(TempData["BasariMesaji"])`,
+        text: @Html.Raw(Json.Serialize(TempData["BasariMesaji"]?.ToString() ?? "")),
         confirmButtonColor: '#1e3c72'
     });
     </text>
@@ -3089,7 +3089,7 @@
     Swal.fire({
         icon: 'error',
         title: 'İşlem Başarısız',
-        html: `@Html.Raw(TempData["HataMesaji"])`,
+        text: @Html.Raw(Json.Serialize(TempData["HataMesaji"]?.ToString() ?? "")),
         confirmButtonColor: '#1e3c72'
     });
     </text>
@@ -3101,7 +3101,7 @@
             Swal.fire({
             icon: 'info',
             title: 'Bilgi',
-            html: `@Html.Raw(TempData["Mesaj"])`,
+            text: @Html.Raw(Json.Serialize(TempData["Mesaj"]?.ToString() ?? "")),
             confirmButtonColor: '#1e3c72'
             });
         </text>
