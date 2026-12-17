@@ -41,8 +41,7 @@ namespace ATOSIS.Pages
         public string UserEmail { get; set; }
         public List<RoleInfo> UserRoles { get; set; } = new List<RoleInfo>();
         public string ErrorMessage { get; set; }
-
-        [BindProperty(SupportsGet = true)]
+        [BindProperty]
         public int SelectedRolId { get; set; }
 
         public IActionResult OnGet()
@@ -123,10 +122,10 @@ namespace ATOSIS.Pages
                 .Include(u => u.Bolum)
                 .FirstOrDefaultAsync(u => u.Id == userId);
 
-            if (user == null || !user.Aktif)
+            if (user == null || !user.Aktif || !await _context.Kullanici_Roller.AnyAsync(kr => kr.KullaniciId == user.Id && kr.RolId == SelectedRolId))
             {
-                TempData["Error"] = "Kullanıcı bilgisi bulunamadı veya hesap pasif durumda.";
-                _logger.LogError("Kullanıcı bulunamadı veya pasif - UserId: {UserId}", userId);
+                TempData["Error"] = "Kullanıcı bilgisi bulunamadı, hesap pasif durumda veya rol yetkiniz yok.";
+                _logger.LogError("Kullanıcı/Rol doğrulaması başarısız - UserId: {UserId}, RolId: {RolId}", userId, SelectedRolId);
                 return RedirectToPage();
             }
 
@@ -153,7 +152,8 @@ namespace ATOSIS.Pages
                 new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
                 new Claim(ClaimTypes.Name, $"{user.Ad} {user.Soyad}".Trim()),
                 new Claim(ClaimTypes.Email, user.Email ?? userEmail ?? ""),
-                new Claim(ClaimTypes.Role, SelectedRolId.ToString())
+                new Claim(ClaimTypes.Role, SelectedRolId.ToString()),
+                new Claim("PwdStamp", (user.UpdatedAt?.Ticks ?? 0).ToString())
             };
             var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
             await HttpContext.SignInAsync(

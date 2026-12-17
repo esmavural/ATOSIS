@@ -9,9 +9,10 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.RateLimiting;
+
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Configuration;
-
-
+using Microsoft.Extensions.Hosting;
 
 namespace ATOSIS.Pages
 {
@@ -23,13 +24,15 @@ namespace ATOSIS.Pages
         private readonly ITimeLimitedDataProtector _protector;
         private readonly ILogService _logService;
         private readonly IConfiguration _configuration;
+        private readonly IWebHostEnvironment _environment;
 
         public ForgotPasswordModel(
             AppDbContext context,
             IEmailService emailService,
             IDataProtectionProvider dataProtectionProvider,
             ILogService logService,
-            IConfiguration configuration)
+            IConfiguration configuration,
+            IWebHostEnvironment environment)
         {
             _context = context;
             _emailService = emailService;
@@ -38,6 +41,7 @@ namespace ATOSIS.Pages
                 .ToTimeLimitedDataProtector();
             _logService = logService;
             _configuration = configuration;
+            _environment = environment;
         }
 
         [BindProperty]
@@ -75,6 +79,11 @@ namespace ATOSIS.Pages
                 var payload = $"{user.Id}|{ComputePasswordFingerprint(user.SifreHash)}";
                 var token = _protector.Protect(payload, TimeSpan.FromMinutes(15));
                 var configuredBase = (_configuration["AppBaseUrl"] ?? "").TrimEnd('/');
+                if (string.IsNullOrWhiteSpace(configuredBase) && !_environment.IsDevelopment())
+                {
+                    ErrorMessage = "Sistem taban adresi (AppBaseUrl) yapýlandýrýlmadýðý için sýfýrlama baðlantýsý oluþturulamadý.";
+                    return Page();
+                }
                 var baseUrl = !string.IsNullOrWhiteSpace(configuredBase)
                     ? configuredBase
                     : $"{Request.Scheme}://{Request.Host}";

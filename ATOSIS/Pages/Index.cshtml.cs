@@ -21,10 +21,13 @@ using ClosedXML.Excel;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authorization;
 using System.Net;
+using System.Security.Cryptography;
 
 namespace ATOSIS.Pages
 {
+    [Authorize]
     public class IndexModel : PageModel
     {
         private readonly ILogService _logService;
@@ -392,6 +395,20 @@ namespace ATOSIS.Pages
     .Include(u => u.Bolum)
     .FirstOrDefaultAsync(u => u.Id == userId.Value);
 
+            if (CurrentUserProfile == null || !CurrentUserProfile.Aktif)
+            {
+                HttpContext.Session.Clear();
+                await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+                return RedirectToPage("/Login");
+            }
+
+            if (selectedRolId.HasValue && !await _context.Kullanici_Roller.AnyAsync(kr => kr.KullaniciId == userId.Value && kr.RolId == selectedRolId.Value))
+            {
+                HttpContext.Session.Clear();
+                await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+                return RedirectToPage("/Login");
+            }
+
             IsSekreteryaRole = selectedRolId == 5 || UserRole.Contains("Sekreterya", StringComparison.OrdinalIgnoreCase);
             IsYetkiliRole = selectedRolId == 2 || UserRole.Contains("Yetkili", StringComparison.OrdinalIgnoreCase);
             IsSuperUser = selectedRolId == 6 || UserRole.Contains("Süper", StringComparison.OrdinalIgnoreCase);
@@ -490,7 +507,7 @@ namespace ATOSIS.Pages
                 await LoadSekreteryaFakulteKararPanosuAsync();
                 await LoadBireyselIstisnalarAsync();
             }
-            await LoadSekreteryaFakulteKararPanosuAsync();
+
             if (IsSuperUser)
             {
                 await LoadAdminSekreteryaAtamaListesiAsync();
@@ -1311,19 +1328,42 @@ namespace ATOSIS.Pages
             if (string.IsNullOrWhiteSpace(mevcutSifre))
                 return new JsonResult(new { ok = false, message = "Lütfen mevcut şifrenizi girin." });
 
+            var lockRaw = HttpContext.Session.GetString("PwdCurrentLockUtc");
+            if (DateTime.TryParse(lockRaw, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var lockUntil) && DateTime.UtcNow < lockUntil)
+                return new JsonResult(new { ok = false, message = "Çok fazla hatalı şifre denemesi yapıldı. Lütfen birkaç dakika sonra tekrar deneyin." });
+
+            var lastSentRaw = HttpContext.Session.GetString("PwdOtpCooldownUtc");
+            if (DateTime.TryParse(lastSentRaw, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var cooldownUntil) && DateTime.UtcNow < cooldownUntil)
+                return new JsonResult(new { ok = false, message = "Yeni doğrulama kodu istemeden önce lütfen 60 saniye bekleyin." });
+
             var user = await _context.Kullanicilar.FindAsync(userId.Value);
             if (user == null)
                 return new JsonResult(new { ok = false, message = "Kullanıcı bulunamadı." });
 
             if (!VerifyPasswordValue(mevcutSifre, user.SifreHash))
+            {
+                var failCount = (HttpContext.Session.GetInt32("PwdCurrentFails") ?? 0) + 1;
+                if (failCount >= 5)
+                {
+                    HttpContext.Session.SetInt32("PwdCurrentFails", 0);
+                    HttpContext.Session.SetString("PwdCurrentLockUtc", DateTime.UtcNow.AddMinutes(5).ToString("O"));
+                }
+                else
+                {
+                    HttpContext.Session.SetInt32("PwdCurrentFails", failCount);
+                }
                 return new JsonResult(new { ok = false, message = "Mevcut şifreniz hatalı." });
+            }
+            HttpContext.Session.Remove("PwdCurrentFails");
+            HttpContext.Session.Remove("PwdCurrentLockUtc");
 
             if (string.IsNullOrWhiteSpace(user.Email))
                 return new JsonResult(new { ok = false, message = "Hesabınızda kayıtlı bir e-posta adresi bulunamadı." });
 
-            var code = System.Security.Cryptography.RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
+            var code = RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
             HttpContext.Session.SetString("PwdOtpCode", code);
             HttpContext.Session.SetString("PwdOtpExpiresUtc", DateTime.UtcNow.AddMinutes(10).ToString("O"));
+            HttpContext.Session.SetString("PwdOtpCooldownUtc", DateTime.UtcNow.AddSeconds(60).ToString("O"));
             HttpContext.Session.SetInt32("PwdOtpAttempts", 0);
             HttpContext.Session.SetInt32("PwdOtpVerifiedUserId", user.Id);
 
@@ -1399,7 +1439,7 @@ namespace ATOSIS.Pages
                 return new JsonResult(new { ok = false, message = "Çok fazla hatalı kod denemesi yapıldı. Lütfen yeni kod gönderin." });
             }
 
-            if (!string.Equals(kod, savedCode, StringComparison.Ordinal))
+            if (!CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(kod), Encoding.UTF8.GetBytes(savedCode)))
             {
                 attempts++;
                 HttpContext.Session.SetInt32("PwdOtpAttempts", attempts);
@@ -1423,7 +1463,7 @@ namespace ATOSIS.Pages
 
             user.SifreHash = BCrypt.Net.BCrypt.HashPassword(yeniSifre);
             user.UpdatedAt = DateTime.Now;
-            await _context.SaveChangesAsync(); await _context.SaveChangesAsync();
+            await _context.SaveChangesAsync();
 
             HttpContext.Session.Remove("PwdOtpCode");
             HttpContext.Session.Remove("PwdOtpExpiresUtc");
@@ -1437,8 +1477,16 @@ namespace ATOSIS.Pages
         public async Task<IActionResult> OnPostSendAdminPasswordCodeAsync(int targetUserId, string adminOnaySifresi)
         {
             var adminUserId = HttpContext.Session.GetInt32("UserId");
-            if (!CurrentUserIsSuperUser() || !adminUserId.HasValue)
+            if (!CurrentUserIsSuperUser() || !adminUserId.HasValue || HttpContext.Session.GetInt32("OriginalUserId").HasValue)
                 return new JsonResult(new { ok = false, message = "Bu işlem için Süper Kullanıcı yetkisi gereklidir." });
+
+            var lockRaw = HttpContext.Session.GetString("AdminPwdLockUtc");
+            if (DateTime.TryParse(lockRaw, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var lockUntil) && DateTime.UtcNow < lockUntil)
+                return new JsonResult(new { ok = false, message = "Çok fazla hatalı şifre denemesi yapıldı. Lütfen birkaç dakika sonra tekrar deneyin." });
+
+            var lastSentRaw = HttpContext.Session.GetString("AdminPwdCooldownUtc");
+            if (DateTime.TryParse(lastSentRaw, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var cooldownUntil) && DateTime.UtcNow < cooldownUntil)
+                return new JsonResult(new { ok = false, message = "Yeni kod istemeden önce lütfen 60 saniye bekleyin." });
 
             adminOnaySifresi ??= "";
             if (string.IsNullOrWhiteSpace(adminOnaySifresi))
@@ -1446,7 +1494,21 @@ namespace ATOSIS.Pages
 
             var adminUser = await _context.Kullanicilar.FindAsync(adminUserId.Value);
             if (adminUser == null || !VerifyPasswordValue(adminOnaySifresi, adminUser.SifreHash))
+            {
+                var failCount = (HttpContext.Session.GetInt32("AdminPwdFails") ?? 0) + 1;
+                if (failCount >= 5)
+                {
+                    HttpContext.Session.SetInt32("AdminPwdFails", 0);
+                    HttpContext.Session.SetString("AdminPwdLockUtc", DateTime.UtcNow.AddMinutes(5).ToString("O"));
+                }
+                else
+                {
+                    HttpContext.Session.SetInt32("AdminPwdFails", failCount);
+                }
                 return new JsonResult(new { ok = false, message = "Girdiğiniz Süper Kullanıcı şifresi hatalı." });
+            }
+            HttpContext.Session.Remove("AdminPwdFails");
+            HttpContext.Session.Remove("AdminPwdLockUtc");
 
             var targetUser = await _context.Kullanicilar.FindAsync(targetUserId);
             if (targetUser == null)
@@ -1455,7 +1517,9 @@ namespace ATOSIS.Pages
             if (string.IsNullOrWhiteSpace(targetUser.Email))
                 return new JsonResult(new { ok = false, message = "Hedef kullanıcının kayıtlı e-posta adresi bulunamadığı için doğrulama kodu gönderilemiyor." });
 
-            var code = System.Security.Cryptography.RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
+            var code = RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
+            HttpContext.Session.SetString("AdminPwdCooldownUtc", DateTime.UtcNow.AddSeconds(60).ToString("O"));
+
             HttpContext.Session.SetString("AdminPwdOtpCode", code);
             HttpContext.Session.SetString("AdminPwdOtpExpiresUtc", DateTime.UtcNow.AddMinutes(10).ToString("O"));
             HttpContext.Session.SetInt32("AdminPwdOtpAttempts", 0);
@@ -1489,7 +1553,7 @@ namespace ATOSIS.Pages
         public async Task<IActionResult> OnPostVerifyAdminPasswordChangeAsync(int targetUserId, string kod, string yeniSifre, string yeniSifreTekrar)
         {
             var adminUserId = HttpContext.Session.GetInt32("UserId");
-            if (!CurrentUserIsSuperUser() || !adminUserId.HasValue)
+            if (!CurrentUserIsSuperUser() || !adminUserId.HasValue || HttpContext.Session.GetInt32("OriginalUserId").HasValue)
                 return new JsonResult(new { ok = false, message = "Bu işlem için Süper Kullanıcı yetkisi gereklidir." });
 
             kod = (kod ?? "").Trim();
@@ -1539,7 +1603,7 @@ namespace ATOSIS.Pages
                 return new JsonResult(new { ok = false, message = "Çok fazla hatalı kod denemesi yapıldı. Lütfen yeni kod gönderin." });
             }
 
-            if (!string.Equals(kod, savedCode, StringComparison.Ordinal))
+            if (!CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(kod), Encoding.UTF8.GetBytes(savedCode)))
             {
                 attempts++;
                 HttpContext.Session.SetInt32("AdminPwdOtpAttempts", attempts);
@@ -1561,7 +1625,6 @@ namespace ATOSIS.Pages
 
             targetUser.SifreHash = BCrypt.Net.BCrypt.HashPassword(yeniSifre);
             targetUser.UpdatedAt = DateTime.Now;
-            await _context.SaveChangesAsync();
             await _context.SaveChangesAsync();
 
             HttpContext.Session.Remove("AdminPwdOtpCode");
@@ -2061,6 +2124,19 @@ namespace ATOSIS.Pages
             {
                 using var ms = new MemoryStream();
                 await excelFile.CopyToAsync(ms);
+                if (ms.Length < 4)
+                {
+                    TempData["HataMesaji"] = "Geçersiz Excel dosyası.";
+                    return RedirectToPage();
+                }
+                ms.Position = 0;
+                var sig = new byte[4];
+                _ = ms.Read(sig, 0, 4);
+                if (sig[0] != 0x50 || sig[1] != 0x4B || sig[2] != 0x03 || sig[3] != 0x04)
+                {
+                    TempData["HataMesaji"] = "Yüklenen dosya geçerli bir .xlsx içeriğine sahip değil.";
+                    return RedirectToPage();
+                }
                 ms.Position = 0;
 
                 using var wb = new XLWorkbook(ms);
@@ -2069,6 +2145,11 @@ namespace ATOSIS.Pages
 
                 var tr = CultureInfo.GetCultureInfo("tr-TR");
                 var lastRow = ws.LastRowUsed()?.RowNumber() ?? 1;
+                if (lastRow > 2000)
+                {
+                    TempData["HataMesaji"] = "Tek seferde en fazla 2000 satır içe aktarılabilir.";
+                    return RedirectToPage();
+                }
 
                 for (int r = 2; r <= lastRow; r++)
                 {
@@ -2523,10 +2604,23 @@ namespace ATOSIS.Pages
                 if (!userId.HasValue) return Unauthorized();
                 if (!isCommission && basvuru.KullaniciId != userId.Value) return Forbid();
 
-                if (isBirim && basvuru.KullaniciId != userId.Value)
+                KomisyonUye? aktifKomisyonUyeligi = null;
+                if ((isBirim || isAtddik) && !isOversight)
                 {
-                    var currentUser = await _context.Kullanicilar.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId.Value);
-                    if (currentUser?.FakultesiId != basvuru.Kullanici?.FakultesiId) return Forbid();
+                    aktifKomisyonUyeligi = await ResolveActiveKomisyonUyeligiAsync(userId.Value, isAtddik);
+                    if (basvuru.KullaniciId != userId.Value)
+                    {
+                        if (aktifKomisyonUyeligi == null) return Forbid();
+                        if (isBirim)
+                        {
+                            var currentUser = await _context.Kullanicilar.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId.Value);
+                            if (currentUser?.FakultesiId != basvuru.Kullanici?.FakultesiId) return Forbid();
+                            if (aktifKomisyonUyeligi.Komisyon?.FakulteId.HasValue == true && basvuru.Kullanici?.FakultesiId != aktifKomisyonUyeligi.Komisyon.FakulteId)
+                                return Forbid();
+                            if (aktifKomisyonUyeligi.Komisyon?.BolumId.HasValue == true && basvuru.Kullanici?.BolumId != aktifKomisyonUyeligi.Komisyon.BolumId)
+                                return Forbid();
+                        }
+                    }
                 }
                 bool isStandardUser = !isCommission;
 
@@ -2539,22 +2633,15 @@ namespace ATOSIS.Pages
                 string itirazGerekcesi = System.Net.WebUtility.HtmlDecode(itirazNotuRaw?.Replace("PERSONEL İTİRAZI: ", "") ?? "");
 
                 string? uyeKararMetni = null;
-                KomisyonUye? aktifKomisyonUyeligi = null;
-                if (isCommission && userId.HasValue
-                    && !userRole.Contains("Sekreterya", StringComparison.OrdinalIgnoreCase)
-                    && selectedRolId != 6 && !userRole.Contains("Süper", StringComparison.OrdinalIgnoreCase))
+                if (aktifKomisyonUyeligi != null)
                 {
-                    aktifKomisyonUyeligi = await ResolveActiveKomisyonUyeligiAsync(userId.Value, selectedRolId == 4);
-                    if (aktifKomisyonUyeligi != null)
-                    {
-                        var uyeKarar = await _context.KomisyonDegerlendirmeleri
-                            .AsNoTracking()
-                            .FirstOrDefaultAsync(k => k.BasvuruId == id && k.KomisyonUyeId == aktifKomisyonUyeligi.Id);
+                    var uyeKarar = await _context.KomisyonDegerlendirmeleri
+                        .AsNoTracking()
+                        .FirstOrDefaultAsync(k => k.BasvuruId == id && k.KomisyonUyeId == aktifKomisyonUyeligi.Id);
 
-                        if (uyeKarar != null)
-                        {
-                            uyeKararMetni = uyeKarar.KararId switch { 3 => "Onay", 4 => "Red", 5 => "Revize", _ => null };
-                        }
+                    if (uyeKarar != null)
+                    {
+                        uyeKararMetni = uyeKarar.KararId switch { 3 => "Onay", 4 => "Red", 5 => "Revize", _ => null };
                     }
                 }
 
@@ -3157,15 +3244,8 @@ namespace ATOSIS.Pages
             var fullPath = Path.GetFullPath(Path.Combine(privateBase, safeFileName));
             if (!fullPath.StartsWith(privateBase + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
                 return Forbid();
-
             if (!System.IO.File.Exists(fullPath))
-            {
-                var legacyBase = Path.GetFullPath(Path.Combine(_environment.WebRootPath, "uploads"));
-                var legacyPath = Path.GetFullPath(Path.Combine(legacyBase, safeFileName));
-                if (!legacyPath.StartsWith(legacyBase + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) || !System.IO.File.Exists(legacyPath))
-                    return NotFound();
-                fullPath = legacyPath;
-            }
+                return NotFound();
 
             var ext = Path.GetExtension(fullPath).ToLowerInvariant();
             var contentType = ext switch
@@ -3177,6 +3257,7 @@ namespace ATOSIS.Pages
             };
 
             var gorunenAd = Path.GetFileName(string.IsNullOrWhiteSpace(dosya.DosyaAdi) ? safeFileName : dosya.DosyaAdi);
+            Response.Headers["Content-Security-Policy"] = "default-src 'none'; sandbox;";
             Response.Headers["Content-Disposition"] = $"inline; filename*=UTF-8''{Uri.EscapeDataString(gorunenAd)}";
             return PhysicalFile(fullPath, contentType);
         }
@@ -3265,8 +3346,15 @@ namespace ATOSIS.Pages
             }
 
             // Ek genel dosyalar varsa doğrula
+            // Ek genel dosyalar varsa doğrula
             if (yuklenenDosyalar != null)
             {
+                if (yuklenenDosyalar.Count > 30)
+                {
+                    HataMesaji = "⚠ Tek seferde en fazla 30 adet ek kanıt dosyası yükleyebilirsiniz.";
+                    await OnGetAsync();
+                    return Page();
+                }
                 foreach (var dosya in yuklenenDosyalar)
                 {
                     if (!IsValidFile(dosya))
@@ -3314,16 +3402,16 @@ namespace ATOSIS.Pages
                     int n = Math.Max(1, f.KisiSayisi);
                     int sira = Math.Clamp(f.YazarSirasi, 1, n);
                     decimal oran = sira == 1 ? 1m : sira == 2 ? 0.75m : sira == 3 ? 0.50m : 1m / n;
-                    decimal satirPuani = Math.Round(Math.Max(0m, f.TekKisiPuan) * oran, 2, MidpointRounding.AwayFromZero);
+                    decimal satirPuani = Math.Round(Math.Clamp(f.TekKisiPuan, 0m, 100m) * oran, 2, MidpointRounding.AwayFromZero);
 
                     var kat = string.IsNullOrWhiteSpace(f.KategoriKodu) ? "GENEL" : f.KategoriKodu;
                     katToplam[kat] = (katToplam.TryGetValue(kat, out var cur) ? cur : 0m) + satirPuani;
                 }
                 beyanPuanParsed = Math.Min(100m, katToplam.Values.Sum(v => Math.Min(30m, v)));
             }
-            else if (!TryParseDecimalFlexible(beyanPuan, out beyanPuanParsed))
+            else if (!TryParseDecimalFlexible(beyanPuan, out beyanPuanParsed) || beyanPuanParsed < 0m || beyanPuanParsed > 100m)
             {
-                HataMesaji = "⚠ Beyan puanı geçerli bir sayı olmalıdır.";
+                HataMesaji = "⚠ Beyan puanı 0 ile 100 arasında geçerli bir sayı olmalıdır.";
                 await OnGetAsync();
                 return Page();
             }
@@ -3333,8 +3421,7 @@ namespace ATOSIS.Pages
                 var guncelAktifDonem = await _context.AkademikDonemler.FirstOrDefaultAsync(d => d.AktifMi);
                 var yeniDurum = await _context.BasvuruDurumTanimlari.OrderBy(d => d.Id).FirstOrDefaultAsync();
 
-                var random = new Random();
-                string randomKod = random.NextInt64(1000000000, 9999999999).ToString();
+                string randomKod = RandomNumberGenerator.GetInt32(10000, 100000).ToString() + RandomNumberGenerator.GetInt32(10000, 100000).ToString();
 
                 var yeniBasvuru = new Basvuru
                 {
@@ -3356,7 +3443,7 @@ namespace ATOSIS.Pages
                     int n = Math.Max(1, f.KisiSayisi);
                     int sira = Math.Clamp(f.YazarSirasi, 1, n);
                     decimal oran = sira == 1 ? 1m : sira == 2 ? 0.75m : sira == 3 ? 0.50m : 1m / n;
-                    decimal satirPuani = Math.Round(Math.Max(0m, f.TekKisiPuan) * oran, 2, MidpointRounding.AwayFromZero);
+                    decimal satirPuani = Math.Round(Math.Clamp(f.TekKisiPuan, 0m, 100m) * oran, 2, MidpointRounding.AwayFromZero);
 
                     int.TryParse(new string((f.Tarih ?? "").Where(char.IsDigit).Take(4).ToArray()), out int yilVal);
 
@@ -3525,8 +3612,13 @@ namespace ATOSIS.Pages
                 .Where(kd => kd.BasvuruId == basvuruId && (kd.KararId == 4 || kd.KararId == 5));
             _context.KomisyonDegerlendirmeleri.RemoveRange(silinecekOylar);
 
-            if (!string.IsNullOrWhiteSpace(yeniPuan) && TryParseDecimalFlexible(yeniPuan, out var yeniPuanParsed))
+            if (!string.IsNullOrWhiteSpace(yeniPuan))
             {
+                if (!TryParseDecimalFlexible(yeniPuan, out var yeniPuanParsed) || yeniPuanParsed < 0m || yeniPuanParsed > 100m)
+                {
+                    TempData["HataMesaji"] = "⚠ Beyan puanı 0 ile 100 arasında geçerli bir sayı olmalıdır.";
+                    return RedirectToPage();
+                }
                 basvuru.BeyanEdilenPuan = yeniPuanParsed;
                 basvuru.OnaylananPuan = 0;
             }
@@ -3634,8 +3726,19 @@ namespace ATOSIS.Pages
 
             _context.Set<BasvuruDosya>().Remove(dosya);
             await _context.SaveChangesAsync();
-            await _logService.LogYazAsync(userId, "DOSYA_SILME", $"Dosya silindi: {dosya.DosyaAdi}", "BasvuruDosyalari", dosyaId);
 
+            var silinecekAd = Path.GetFileName((dosya.DosyaYolu ?? "").Replace("private://", "", StringComparison.OrdinalIgnoreCase).Replace("/uploads/", "", StringComparison.OrdinalIgnoreCase));
+            if (!string.IsNullOrWhiteSpace(silinecekAd))
+            {
+                var privateBase = Path.GetFullPath(Path.Combine(_environment.ContentRootPath, "PrivateUploads"));
+                var silinecekYol = Path.GetFullPath(Path.Combine(privateBase, silinecekAd));
+                if (silinecekYol.StartsWith(privateBase + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) && System.IO.File.Exists(silinecekYol))
+                {
+                    System.IO.File.Delete(silinecekYol);
+                }
+            }
+
+            await _logService.LogYazAsync(userId, "DOSYA_SILME", $"Dosya silindi: {dosya.DosyaAdi}", "BasvuruDosyalari", dosyaId);
             return new JsonResult(new { success = true });
         }
 
@@ -4619,11 +4722,18 @@ namespace ATOSIS.Pages
         public async Task<IActionResult> OnPostImpersonateAsync(int targetUserId)
         {
             var selectedRolId = HttpContext.Session.GetInt32("SelectedRolId");
-            if (selectedRolId != 6) return Forbid(); // Sadece SuperUser yapabilir
+            if (selectedRolId != 6 || HttpContext.Session.GetInt32("OriginalUserId").HasValue) return Forbid(); // Sadece gerçek SuperUser yapabilir
+
+            var isTargetSuperUser = await _context.Kullanici_Roller.AnyAsync(kr => kr.KullaniciId == targetUserId && kr.RolId == 6);
+            if (isTargetSuperUser)
+            {
+                TempData["HataMesaji"] = "Başka bir Süper Kullanıcı hesabına simülasyon yapılamaz.";
+                return RedirectToPage();
+            }
 
             var user = await _context.Kullanicilar
                 .Include(u => u.Unvan)
-                .FirstOrDefaultAsync(u => u.Id == targetUserId);
+                .FirstOrDefaultAsync(u => u.Id == targetUserId && u.Aktif);
 
             if (user != null)
             {

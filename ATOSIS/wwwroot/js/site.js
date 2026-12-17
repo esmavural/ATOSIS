@@ -861,6 +861,13 @@ function escapeHtml(text) {
         .replace(/'/g, '&#39;');
 }
 
+function safeHref(url) {
+    if (!url) return '#';
+    const trimmed = String(url).trim();
+    if (/^(\/(?!\/)|https?:\/\/)/i.test(trimmed)) return escapeHtml(trimmed);
+    return '#';
+}
+
 function initializeRoleSelector(switchRoleUrl, antiForgeryToken) {
     const roleSelector = document.getElementById('roleSelector');
     if (roleSelector) {
@@ -1083,7 +1090,7 @@ function openReviewModal(id, options) {
             if (statusBadge) {
                 if (data.uyeKarari) {
                     statusBadge.classList.remove('d-none');
-                    statusBadge.innerHTML = "Sizin kararınız: <span class='fw-bold'>" + data.uyeKarari + "</span>";
+                    statusBadge.innerHTML = "Sizin kararınız: <span class='fw-bold'>" + escapeHtml(data.uyeKarari) + "</span>";
                 } else {
                     statusBadge.classList.add('d-none');
                 }
@@ -1399,7 +1406,7 @@ function renderUserFilesWithNotes(files, containerId, canDelete = false, isItemB
                    <span class="fw-medium text-dark text-truncate small" title="${escapeHtml(f.dosyaAdi)}">${escapeHtml(f.dosyaAdi)}</span>
                 </div>
                 <div class="d-flex gap-2 align-items-center flex-shrink-0">
-                    <a href="${escapeHtml(f.dosyaYolu)}" target="_blank" class="btn btn-sm btn-outline-primary py-1"><i class="bi bi-eye"></i></a>
+                   <a href="${safeHref(f.dosyaYolu)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary py-1"><i class="bi bi-eye"></i></a>
                     ${actionBtnHtml}
                 </div>
             </div>
@@ -1693,7 +1700,7 @@ function renderFiles(files, containerId, canDelete = false) {
                     </span>
                 </div>
                 <div style="display: flex; gap: 8px; flex-shrink: 0; margin-left: auto;">
-                    <a href="${escapeHtml(f.dosyaYolu)}" target="_blank" class="btn btn-soft-primary btn-sm px-3 d-flex align-items-center">
+                   <a href="${safeHref(f.dosyaYolu)}" target="_blank" rel="noopener noreferrer" class="btn btn-soft-primary btn-sm px-3 d-flex align-items-center">
 
                         <i class="bi bi-eye me-2"></i> Görüntüle
                     </a>
@@ -2317,7 +2324,7 @@ function renderKomisyonFaaliyetVeDosyalar(data) {
                     </div>
                     <div class="fw-semibold" style="font-size: 13.5px;">${escSiteHtml(f.faaliyetAdi)}</div>
                     ${f.detay ? `<div class="small text-muted mt-1">${escSiteHtml(f.detay)}</div>` : ''}
-                    ${f.dosyaAdi ? `<div class="small mt-1"><i class="bi bi-paperclip text-primary"></i> <a href="${escapeHtml(f.dosyaYolu)}" target="_blank">${escSiteHtml(f.dosyaAdi)}</a></div>` : ''}
+                    ${f.dosyaAdi ? `<div class="small mt-1"><i class="bi bi-paperclip text-primary"></i> <a href="${safeHref(f.dosyaYolu)}" target="_blank" rel="noopener noreferrer">${escSiteHtml(f.dosyaAdi)}</a></div>` : ''}
                     ${renderRevizeSohbetHtml(f)}
                 </div>
                 <div class="d-flex flex-column align-items-end gap-1 flex-shrink-0">
@@ -2483,7 +2490,7 @@ function renderUserFaaliyetVeDosyalar(data, isItemBasedRevision) {
                         <span class="text-muted fw-normal">| Sayı/Sıra: / ${f.kisiSayisi} / ${f.yazarSirasi} | Yıl: ${f.yil || '-'}</span>
                     </div>
                     <div class="fw-semibold mt-1" style="font-size:13.5px;">${escSiteHtml(f.faaliyetAdi)}</div>
-                    ${f.dosyaYolu ? `<div class="small mt-1"><a href="${escapeHtml(f.dosyaYolu)}" target="_blank"><i class="bi bi-file-earmark-pdf text-danger me-1"></i>${escSiteHtml(f.dosyaAdi)}</a></div>` : ''}
+                    ${f.dosyaYolu ? `<div class="small mt-1"><a href="${safeHref(f.dosyaYolu)}" target="_blank" rel="noopener noreferrer"><i class="bi bi-file-earmark-pdf text-danger me-1"></i>${escSiteHtml(f.dosyaAdi)}</a></div>` : ''}
                     ${sohbetVeButonHtml}
                 </div>
                 <div>${getFaaliyetBadge(f.durum)}</div>

@@ -7,11 +7,14 @@ using ATOSIS.Models;
 using ATOSIS.Services;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Mvc;
+
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 
 namespace ATOSIS.Pages
 {
+    [EnableRateLimiting("AuthStrict")]
     public class ResetPasswordModel : PageModel
     {
         private readonly AppDbContext _context;

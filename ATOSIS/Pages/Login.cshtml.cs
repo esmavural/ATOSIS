@@ -166,6 +166,7 @@ namespace ATOSIS.Pages
 
             _logger.LogInformation("Kullanıcı giriş yaptı: {Email}. Rol: {Rol}", fullEmail, selectedRolAdi == "" ? "Tek Rol" : selectedRolAdi);
 
+            HttpContext.Session.Clear();
             HttpContext.Session.SetInt32("UserId", user.Id);
             HttpContext.Session.SetString("UserName", user.Ad + " " + user.Soyad);
             HttpContext.Session.SetString("UserUnvan", user.Unvan?.UnvanAdi ?? "");
@@ -190,8 +191,10 @@ namespace ATOSIS.Pages
                 new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
                 new Claim(ClaimTypes.Name, $"{user.Ad} {user.Soyad}".Trim()),
                 new Claim(ClaimTypes.Email, fullEmail),
-                new Claim(ClaimTypes.Role, selectedRolId > 0 ? selectedRolId.ToString() : "0")
+                new Claim(ClaimTypes.Role, selectedRolId > 0 ? selectedRolId.ToString() : "0"),
+                new Claim("PwdStamp", (user.UpdatedAt?.Ticks ?? 0).ToString())
             };
+
             var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
             await HttpContext.SignInAsync(
                 CookieAuthenticationDefaults.AuthenticationScheme,

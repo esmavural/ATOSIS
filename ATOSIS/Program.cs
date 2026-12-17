@@ -1,12 +1,13 @@
 ﻿using ATOSIS.Data;
 using ATOSIS.Services;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Http.Features; 
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using System;
 using System.Threading.RateLimiting;
-using Microsoft.AspNetCore.HttpOverrides;
-using Microsoft.AspNetCore.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -73,6 +74,35 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
             ? CookieSecurePolicy.SameAsRequest
             : CookieSecurePolicy.Always;
+        options.Events = new CookieAuthenticationEvents
+        {
+            OnValidatePrincipal = async context =>
+            {
+                var uidStr = context.Principal?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+                var stamp = context.Principal?.FindFirst("PwdStamp")?.Value;
+                if (!int.TryParse(uidStr, out var uid) || string.IsNullOrEmpty(stamp))
+                {
+                    context.RejectPrincipal();
+                    await context.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+                    return;
+                }
+
+                var db = context.HttpContext.RequestServices.GetRequiredService<AppDbContext>();
+                var userState = await db.Kullanicilar
+                    .AsNoTracking()
+                    .Where(u => u.Id == uid)
+                    .Select(u => new { u.Aktif, u.UpdatedAt })
+                    .FirstOrDefaultAsync();
+
+                var currentStamp = (userState?.UpdatedAt?.Ticks ?? 0).ToString();
+                if (userState == null || !userState.Aktif || currentStamp != stamp)
+                {
+                    context.RejectPrincipal();
+                    context.HttpContext.Session.Clear();
+                    await context.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+                }
+            }
+        };
     });
 
 builder.Services.AddRateLimiter(options =>
@@ -143,12 +173,20 @@ app.Use(async (context, next) =>
         "font-src 'self' https://cdn.jsdelivr.net https://fonts.gstatic.com https://cdnjs.cloudflare.com data:; " +
         "img-src 'self' data: blob:; " +
         "connect-src 'self' https://cdn.jsdelivr.net; " +
-        "frame-ancestors 'none'; base-uri 'self'; form-action 'self';";
+        "object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self';";
 
     await next();
 });
-
 app.UseHttpsRedirection();
+app.Use(async (context, next) =>
+{
+    if (context.Request.Path.StartsWithSegments("/uploads", StringComparison.OrdinalIgnoreCase))
+    {
+        context.Response.StatusCode = StatusCodes.Status404NotFound;
+        return;
+    }
+    await next();
+});
 app.UseStaticFiles();
 app.UseRouting();
 app.UseRateLimiter();
