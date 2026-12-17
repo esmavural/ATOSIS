@@ -2639,8 +2639,8 @@ async function submitOwnPasswordChange() {
         showPwdModalAlert('ownPwdAlert', 'danger', 'Lütfen 6 haneli doğrulama kodunu girin.');
         return;
     }
-    if (yeniSifre.length < 6) {
-        showPwdModalAlert('ownPwdAlert', 'danger', 'Yeni şifre en az 6 karakter olmalıdır.');
+    if (yeniSifre.length < 8) {
+        showPwdModalAlert('ownPwdAlert', 'danger', 'Yeni şifre en az 8 karakter olmalıdır.');
         return;
     }
     if (yeniSifre !== yeniSifreTekrar) {

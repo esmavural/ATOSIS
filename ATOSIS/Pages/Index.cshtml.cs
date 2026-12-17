@@ -4739,37 +4739,6 @@ namespace ATOSIS.Pages
             return false;
         }
 
-        private async Task<int> GetAktifDonemFaaliyetYiliAsync()
-        {
-            var aktifDonem = await _context.AkademikDonemler.AsNoTracking()
-                .OrderByDescending(d => d.Id)
-                .FirstOrDefaultAsync(d => d.AktifMi)
-                ?? await _context.AkademikDonemler.AsNoTracking()
-                .OrderByDescending(d => d.Id)
-                .FirstOrDefaultAsync();
-
-            if (!string.IsNullOrWhiteSpace(aktifDonem?.DonemAdi))
-            {
-                var yilMatch = Regex.Match(aktifDonem.DonemAdi, @"(?<!\d)(?:19|20)\d{2}(?!\d)");
-                if (yilMatch.Success && int.TryParse(yilMatch.Value, out int donemYili))
-                    return donemYili;
-            }
-
-            return DateTime.Now.Year;
-        }
-
-        private static bool FaaliyetYiliEslesiyorMu(string? tarih, int hedefYil)
-        {
-            if (string.IsNullOrWhiteSpace(tarih)) return false;
-            var matches = Regex.Matches(tarih, @"(?<!\d)(?:19|20)\d{2}(?!\d)");
-            foreach (Match m in matches)
-            {
-                if (int.TryParse(m.Value, out int yil) && yil == hedefYil)
-                    return true;
-            }
-            return false;
-        }
-
         public async Task<IActionResult> OnPostFetchYoksisDataAsync(
                     [FromForm] string? yoksisForceRefresh,
                     [FromForm] string? maddeKodu)

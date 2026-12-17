@@ -104,10 +104,10 @@ namespace ATOSIS.Pages
             YeniSifre ??= "";
             YeniSifreTekrar ??= "";
 
-            if (YeniSifre.Length < 6 || YeniSifre.Length > 128 ||
+            if (YeniSifre.Length < 8 || YeniSifre.Length > 128 ||
                             !YeniSifre.Any(char.IsUpper) || !YeniSifre.Any(char.IsLower) || !YeniSifre.Any(char.IsDigit))
             {
-                ErrorMessage = "Yeni şifreniz en az 6 karakter olmalı ve büyük harf, küçük harf ile rakam içermelidir.";
+                ErrorMessage = "Yeni şifreniz en az 8 karakter olmalı ve büyük harf, küçük harf ile rakam içermelidir.";
                 return Page();
             }
 
